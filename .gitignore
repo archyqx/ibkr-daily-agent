@@ -1,0 +1,47 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.ipynb_checkpoints/
+
+# ---- Virtualenv / Poetry ----
+.venv/
+venv/
+ENV/
+env/
+poetry.lock
+pip-wheel-metadata/
+*.egg-info/
+dist/
+build/
+
+# ---- Logs / outputs ----
+*.log
+out/
+tmp/
+.cache/
+
+# ---- OS / Editor ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# VSCode
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# JetBrains
+.idea/
+
+# ---- Docker local volumes (if any) ----
+ibkr-daily-agent-data/

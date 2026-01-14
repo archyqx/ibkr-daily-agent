@@ -117,7 +117,7 @@ def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUI
                 """
                 INSERT INTO event_evidence (id, event_id, evidence_id)
                 VALUES (%s, %s, %s)
-                ON CONFLICT (id) DO NOTHING
+                ON CONFLICT (event_id, evidence_id) DO NOTHING
                 """,
                 (link_uuid, event_id, evidence_id),
             )

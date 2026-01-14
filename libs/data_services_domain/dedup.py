@@ -39,6 +39,6 @@ def build_dedup_key(
         joined = f"{source}|{normalized_url}"
         return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
-    pub_bucket = (published_at or "").strip().lower()
+    pub_bucket = (published_at or "unknown_date").strip().lower() or "unknown_date"
     joined = "|".join([source, normalize_title(title), pub_bucket])
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()

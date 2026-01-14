@@ -39,3 +39,14 @@ def test_canonicalize_keeps_nondefault_port():
     url = "http://example.com:8080/path?a=1"
     canon = canonicalize_url(url)
     assert canon == "http://example.com:8080/path?a=1"
+
+
+def test_canonicalize_handles_missing_scheme_and_invalid():
+    assert canonicalize_url("Example.com/path") == "https://example.com/path"
+    assert canonicalize_url("not a url") == ""
+
+
+def test_canonicalize_strips_http_default_port():
+    url = "http://example.com:80/path?a=1"
+    canon = canonicalize_url(url)
+    assert canon == "http://example.com/path?a=1"

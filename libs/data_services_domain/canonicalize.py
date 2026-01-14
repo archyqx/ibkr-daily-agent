@@ -7,12 +7,27 @@ TRACKING_KEYS = {"gclid", "fbclid", "ref", "spm"}
 
 
 def canonicalize_url(url: str) -> str:
-    parsed = urlparse(url)
+    if not url:
+        return ""
+
+    raw = url.strip()
+    try:
+        parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+    except Exception:
+        return ""
+
+    if not parsed.hostname or any(ch.isspace() for ch in parsed.hostname):
+        return ""
+
     path = parsed.path or "/"
     scheme = parsed.scheme.lower() or "https"
     hostname = parsed.hostname.lower() if parsed.hostname else ""
     port = parsed.port
-    if port and ((scheme == "https" and port != 443) or (scheme == "http" and port != 80)):
+    try:
+        default_port = (scheme == "https" and port == 443) or (scheme == "http" and port == 80)
+    except Exception:
+        default_port = False
+    if port and not default_port:
         netloc = f"{hostname}:{port}"
     else:
         netloc = hostname
@@ -31,5 +46,8 @@ def canonicalize_url(url: str) -> str:
 
 
 def get_domain_from_url(url: str) -> str:
-    parsed = urlparse(url)
-    return (parsed.hostname or "").lower()
+    try:
+        parsed = urlparse(url)
+        return (parsed.hostname or "").lower()
+    except Exception:
+        return ""
