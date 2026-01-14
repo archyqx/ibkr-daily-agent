@@ -2,13 +2,22 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Iterable, Optional
+from typing import Iterable, List, Optional
 from uuid import UUID
 
 from psycopg.rows import dict_row
 
 from libs.db.connection import get_connection
-from libs.schemas import Event, Evidence, OrderIntent
+from libs.schemas import (
+    AccountSnapshot,
+    BrokerSession,
+    Event,
+    Evidence,
+    OrderIntent,
+    OrderSnapshot,
+    PositionSnapshot,
+)
+from libs.schemas.broker import ExecutionFill, MarketDataMeta
 from libs.schemas.tca import TCAMetrics
 
 
@@ -195,3 +204,159 @@ def insert_audit(
                 (audit_id, intent_id, ts, gate_result_id, emotion_tag, rule_violations, score, notes),
             )
         conn.commit()
+
+
+def insert_broker_session(session: BrokerSession) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO broker_sessions (
+                    session_id, broker_name, account_id, mode, gateway_host, gateway_port,
+                    client_id, connected, started_at, last_heartbeat_at, raw_json
+                ) VALUES (
+                    %(session_id)s, %(broker_name)s, %(account_id)s, %(mode)s, %(gateway_host)s,
+                    %(gateway_port)s, %(client_id)s, %(connected)s, %(started_at)s,
+                    %(last_heartbeat_at)s, %(raw_json)s
+                )
+                ON CONFLICT (session_id) DO NOTHING
+                """,
+                session.model_dump(),
+            )
+        conn.commit()
+
+
+def insert_account_snapshot(snap: AccountSnapshot) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO account_snapshots (
+                    snapshot_id, account_id, ts, base_currency, net_liquidation, total_cash,
+                    buying_power, equity_with_loan, init_margin_req, maint_margin_req,
+                    available_funds, unrealized_pnl, realized_pnl, gross_position_value, sma, raw_json
+                ) VALUES (
+                    %(snapshot_id)s, %(account_id)s, %(ts)s, %(base_currency)s, %(net_liquidation)s,
+                    %(total_cash)s, %(buying_power)s, %(equity_with_loan)s, %(init_margin_req)s,
+                    %(maint_margin_req)s, %(available_funds)s, %(unrealized_pnl)s, %(realized_pnl)s,
+                    %(gross_position_value)s, %(sma)s, %(raw_json)s
+                )
+                """,
+                snap.model_dump(),
+            )
+        conn.commit()
+
+
+def insert_position_snapshots(snaps: List[PositionSnapshot]) -> None:
+    if not snaps:
+        return
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO position_snapshots (
+                    pos_id, account_id, ts, symbol, conid, asset_class, exchange, currency,
+                    quantity, avg_cost, market_price, market_value, unrealized_pnl, realized_pnl,
+                    sector, beta, raw_json
+                ) VALUES (
+                    %(pos_id)s, %(account_id)s, %(ts)s, %(symbol)s, %(conid)s, %(asset_class)s,
+                    %(exchange)s, %(currency)s, %(quantity)s, %(avg_cost)s, %(market_price)s,
+                    %(market_value)s, %(unrealized_pnl)s, %(realized_pnl)s, %(sector)s,
+                    %(beta)s, %(raw_json)s
+                )
+                """,
+                [snap.model_dump() for snap in snaps],
+            )
+        conn.commit()
+
+
+def insert_order_snapshots(snaps: List[OrderSnapshot]) -> None:
+    if not snaps:
+        return
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO order_snapshots (
+                    order_id, account_id, ts, broker_order_id, symbol, side, order_type, tif,
+                    limit_price, stop_price, quantity, status, submitted_at, raw_json
+                ) VALUES (
+                    %(order_id)s, %(account_id)s, %(ts)s, %(broker_order_id)s, %(symbol)s, %(side)s,
+                    %(order_type)s, %(tif)s, %(limit_price)s, %(stop_price)s, %(quantity)s,
+                    %(status)s, %(submitted_at)s, %(raw_json)s
+                )
+                """,
+                [snap.model_dump() for snap in snaps],
+            )
+        conn.commit()
+
+
+def insert_execution_fills(fills: List[ExecutionFill]) -> None:
+    if not fills:
+        return
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO execution_fills (
+                    fill_id, account_id, ts, broker_order_id, symbol, side, fill_qty, fill_price,
+                    commission, exchange, liquidity_flag, raw_json
+                ) VALUES (
+                    %(fill_id)s, %(account_id)s, %(ts)s, %(broker_order_id)s, %(symbol)s, %(side)s,
+                    %(fill_qty)s, %(fill_price)s, %(commission)s, %(exchange)s, %(liquidity_flag)s,
+                    %(raw_json)s
+                )
+                """,
+                [fill.model_dump() for fill in fills],
+            )
+        conn.commit()
+
+
+def insert_marketdata_meta(items: List[MarketDataMeta]) -> None:
+    if not items:
+        return
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO market_data_meta (
+                    id, symbol, ts, is_realtime, is_delayed, delayed_seconds, source, raw_json
+                ) VALUES (
+                    %(id)s, %(symbol)s, %(ts)s, %(is_realtime)s, %(is_delayed)s,
+                    %(delayed_seconds)s, %(source)s, %(raw_json)s
+                )
+                """,
+                [item.model_dump() for item in items],
+            )
+        conn.commit()
+
+
+def latest_account_snapshot(account_id: str) -> Optional[AccountSnapshot]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT * FROM account_snapshots
+                WHERE account_id = %s
+                ORDER BY ts DESC
+                LIMIT 1
+                """,
+                (account_id,),
+            )
+            row = cur.fetchone()
+            return AccountSnapshot.model_validate(row) if row else None
+
+
+def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT * FROM position_snapshots
+                WHERE account_id = %s
+                ORDER BY ts DESC
+                """,
+                (account_id,),
+            )
+            rows = cur.fetchall()
+            return [PositionSnapshot.model_validate(r) for r in rows] if rows else []

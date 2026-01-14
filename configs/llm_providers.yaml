@@ -1,0 +1,16 @@
+providers:
+  - name: openai
+    type: openai
+    base_url: https://api.openai.com/v1
+    auth_env: OPENAI_API_KEY
+    default_model: placeholder
+  - name: gemini
+    type: gemini
+    base_url: https://generativelanguage.googleapis.com
+    auth_env: GEMINI_API_KEY
+    default_model: placeholder
+  - name: xai
+    type: openai_compatible
+    base_url: https://api.x.ai/v1
+    auth_env: XAI_API_KEY
+    default_model: placeholder

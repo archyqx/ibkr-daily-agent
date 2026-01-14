@@ -99,6 +99,14 @@ class PosttradeAudit(BaseModel):
     scoring: AuditScoring
 
 
+class LLMPolicy(BaseModel):
+    preferred_provider: Optional[str] = None
+    fallback_providers: List[str] = Field(default_factory=list)
+    max_daily_usd: Optional[float] = None
+    max_per_request_usd: Optional[float] = None
+    min_cred_tier_for_llm_summaries: Optional[str] = None
+
+
 class Policy(BaseModel):
     account: Account
     dna: DNA
@@ -107,3 +115,4 @@ class Policy(BaseModel):
     execution_playbooks: Dict[str, ExecutionPlaybook] = Field(default_factory=dict)
     execution_policy: ExecutionPolicy
     posttrade_audit: PosttradeAudit
+    llm_policy: Optional[LLMPolicy] = None
