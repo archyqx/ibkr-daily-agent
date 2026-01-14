@@ -1,28 +1,43 @@
-tier_s_allow_domains:
-  - sec.gov
-  - ir.nasdaq.com
-  - hkex.com.hk
-  - nyse.com
-  - lseg.com
-  - treasury.gov
-  - ecb.europa.eu
-  - ir.apple.com
-  - ir.microsoft.com
-  - newsroom.company.com
-
-tier_a_allow_domains:
-  - bloomberg.com
-  - reuters.com
-  - ft.com
-  - wsj.com
-  - sec-api-placeholder.com
-
-tier_b_sources:
-  rss:
-    - https://feeds.finance.example.com/markets
-    - https://feeds.news.example.com/earnings
-
-tier_c_sources:
-  social:
-    - https://x.com/search?q=finance
-    - https://reddit.com/r/stocks
+sources:
+  - name: "us_sec"
+    tier_default: "S"
+    domains: ["sec.gov"]
+    ingest_method: "rss"
+    parser: "filing"
+    enabled: true
+    rate_limit: "60/min"
+  - name: "nasdaq_ir"
+    tier_default: "S"
+    domains: ["ir.nasdaq.com", "ir.apple.com", "ir.microsoft.com"]
+    ingest_method: "rss"
+    parser: "press_release"
+    enabled: true
+    rate_limit: "30/min"
+  - name: "hkex"
+    tier_default: "S"
+    domains: ["hkex.com.hk"]
+    ingest_method: "rss"
+    parser: "exchange_notice"
+    enabled: true
+    rate_limit: "20/min"
+  - name: "reuters"
+    tier_default: "B"
+    domains: ["reuters.com"]
+    ingest_method: "rss"
+    parser: "newswire"
+    enabled: true
+    rate_limit: "60/min"
+  - name: "bloomberg"
+    tier_default: "B"
+    domains: ["bloomberg.com"]
+    ingest_method: "rss"
+    parser: "newswire"
+    enabled: true
+    rate_limit: "60/min"
+  - name: "social_finance_stream"
+    tier_default: "C"
+    domains: ["x.com", "reddit.com"]
+    ingest_method: "api"
+    parser: "social"
+    enabled: false
+    rate_limit: "120/min"

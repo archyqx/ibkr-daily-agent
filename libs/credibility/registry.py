@@ -16,9 +16,9 @@ DEFAULT_SOURCES_PATH = BASE_DIR / "sources" / "sources.yaml"
 def load_registry(path: Optional[Path] = None) -> Dict[str, object]:
     registry_path = Path(path) if path else DEFAULT_SOURCES_PATH
     if not registry_path.exists():
-        return {"tier_s_allow_domains": [], "tier_a_allow_domains": [], "tier_b_sources": {}, "tier_c_sources": {}}
+        return {"sources": []}
     with registry_path.open("r", encoding="utf-8") as fh:
-        return yaml.safe_load(fh) or {}
+        return yaml.safe_load(fh) or {"sources": []}
 
 
 def _domain_in_list(domain: str, candidates: Iterable[str]) -> bool:
@@ -26,15 +26,19 @@ def _domain_in_list(domain: str, candidates: Iterable[str]) -> bool:
     return any(domain_lower.endswith(item.lower()) for item in candidates)
 
 
-def infer_credibility(evidence: Evidence) -> str:
+def get_source(domain: str) -> Optional[Dict[str, object]]:
     registry = load_registry()
-    tier_s = registry.get("tier_s_allow_domains", []) or []
-    tier_a = registry.get("tier_a_allow_domains", []) or []
+    for source in registry.get("sources", []):
+        domains = source.get("domains") or []
+        if domain and _domain_in_list(domain, domains):
+            return source
+    return None
 
-    if evidence.domain and _domain_in_list(evidence.domain, tier_s):
-        return "S"
-    if evidence.domain and _domain_in_list(evidence.domain, tier_a):
-        return "A"
+
+def infer_credibility(evidence: Evidence) -> str:
+    source_entry = get_source(evidence.domain)
+    if source_entry and source_entry.get("enabled", True):
+        return source_entry.get("tier_default", evidence.cred_tier)
 
     fallback_by_source = {
         "regulator": "S",

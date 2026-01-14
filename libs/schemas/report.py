@@ -30,10 +30,15 @@ class ReportItem(BaseModel):
     title: str
     claim: str
     why: Optional[str] = None
+    so_what: Optional[str] = None
+    risk_notes: Optional[str] = None
+    actions: Optional[Dict[str, object]] = None
+    horizon: Optional[Literal["1d", "1w", "1m"]] = None
     tickers: List[str] = Field(default_factory=list)
     impact_score: Optional[int] = Field(default=None, ge=0, le=100)
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     evidence_ids: List[UUID]
+    quality_flags: List[str] = Field(default_factory=list)
     created_at: datetime
 
     @field_validator("created_at")

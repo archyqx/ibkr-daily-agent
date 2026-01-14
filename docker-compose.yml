@@ -1,15 +1,32 @@
-version: "3.9"
+version: '3.9'
 
 services:
   postgres:
-    extends:
-      file: docker-compose-data.yml
-      service: postgres
+    image: postgres:14.2
+    container_name: ibkr_postgres
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: ibkr_agent
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - ../ibkr-daily-agent-data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
 
   redis:
-    extends:
-      file: docker-compose-data.yml
-      service: redis
+    image: redis:7.2.8
+    container_name: ibkr_redis
+    ports:
+      - "6379:6379"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ../ibkr-daily-agent-data/redis/data:/redis/data/:rw
+      - ../ibkr-daily-agent-data/redis/conf:/redis/config:rw
+    command: redis-server /redis/config/redis.conf
+    restart: unless-stopped
 
   data_services:
     build: ./services/data_services
@@ -18,11 +35,17 @@ services:
       DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
       REDIS_URL: redis://redis:6379/0
       PYTHONUNBUFFERED: "1"
+      TZ: Asia/Shanghai
     depends_on:
       - postgres
       - redis
     ports:
       - "8001:8000"
+    volumes:
+      - ../ibkr-daily-agent-data/data_services/logs:/app/logs
+      - ../ibkr-daily-agent-data/data_services/cache:/app/cache
+      - ../ibkr-daily-agent-data/data_services/output:/app/output
+    restart: unless-stopped
 
   odds_engine:
     build: ./services/odds_engine
@@ -30,10 +53,16 @@ services:
     environment:
       DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
       PYTHONUNBUFFERED: "1"
+      TZ: Asia/Shanghai
     depends_on:
       - postgres
     ports:
       - "8002:8000"
+    volumes:
+      - ../ibkr-daily-agent-data/odds_engine/logs:/app/logs
+      - ../ibkr-daily-agent-data/odds_engine/cache:/app/cache
+      - ../ibkr-daily-agent-data/odds_engine/output:/app/output
+    restart: unless-stopped
 
   report_service:
     build: ./services/report_service
@@ -41,7 +70,18 @@ services:
     environment:
       DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
       PYTHONUNBUFFERED: "1"
+      TZ: Asia/Shanghai
     depends_on:
       - postgres
     ports:
       - "8003:8000"
+    volumes:
+      - ../ibkr-daily-agent-data/report_service/logs:/app/logs
+      - ../ibkr-daily-agent-data/report_service/cache:/app/cache
+      - ../ibkr-daily-agent-data/report_service/output:/app/output
+    restart: unless-stopped
+
+networks:
+  default:
+    name: ibkr-daily-agent_default
+    driver: bridge

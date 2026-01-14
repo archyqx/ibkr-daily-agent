@@ -1,0 +1,96 @@
+account:
+  id: "paper-001"
+  base_currency: "USD"
+  timezone: "America/New_York"
+  broker:
+    paper: true
+    ibkr:
+      gateway_host: "127.0.0.1"
+      gateway_port: 4002
+
+dna:
+  horizon: "swing"
+  objectives:
+    - "capture earnings revisions"
+    - "avoid major drawdowns"
+  drawdown_limits:
+    max_daily_pct: 2.0
+    max_weekly_pct: 4.0
+    hard_stop_pct: 8.0
+  constraints:
+    max_single_position_pct: 8.0
+    max_gross_exposure_pct: 120.0
+    max_net_exposure_pct: 70.0
+  behavioral_profile:
+    tendencies:
+      - "chases strength"
+      - "cuts winners early"
+    reminders:
+      - "check catalyst window"
+      - "size by conviction and liquidity"
+
+risk_policy:
+  regime_modes:
+    normal:
+      triggers: []
+      rules:
+        max_new_positions: 5
+    defensive:
+      triggers:
+        - "vix>25"
+        - "drawdown>3%"
+      rules:
+        max_new_positions: 2
+        reduce_gross_pct: 20
+    de_risk:
+      triggers:
+        - "vix>32"
+        - "drawdown>5%"
+      rules:
+        liquidate_to_net_pct: 20
+
+pretrade_gate:
+  required_inputs:
+    - "thesis"
+    - "invalidation"
+    - "time_horizon_days"
+  hard_blocks:
+    - "cash_ratio_below_min"
+    - "risk_mode_disallow_new_positions"
+  soft_blocks:
+    - "chase_high_detector"
+    - "falling_knife_detector"
+  confirmations:
+    - "earnings_within_days"
+
+execution_playbooks:
+  dip_buy_plan:
+    id: "dip_buy_plan"
+    mode: "semi_auto"
+    steps:
+      - "stage limit orders at support levels"
+      - "monitor volume confirmation"
+    sizing:
+      base_pct: 2.5
+      max_pct: 5.0
+    notes: "Prefer hard-fact catalysts; avoid chasing on weak tape."
+
+execution_policy:
+  default_order_type: "LMT"
+  default_tif: "DAY"
+  max_slippage_bps: 15
+  allow_outside_rth: false
+
+posttrade_audit:
+  log_fields:
+    - "emotion_tag"
+    - "rule_violations"
+    - "score"
+  scoring:
+    weights:
+      plan_adherence: 0.4
+      execution_quality: 0.3
+      risk_respect: 0.3
+    penalties:
+      outside_rth: 5
+      chased_breakout: 7
