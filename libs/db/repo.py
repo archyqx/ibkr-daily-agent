@@ -19,6 +19,8 @@ from libs.schemas import (
 )
 from libs.schemas.broker import ExecutionFill, MarketDataMeta
 from libs.schemas.tca import TCAMetrics
+
+
 def insert_event(event: Event) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:

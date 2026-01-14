@@ -10,3 +10,8 @@ This repository scaffolds a minimal vertical slice for the IBKR Daily Agent. Ser
 - `make lint` / `make fmt` – lint and format code.
 
 Compose uses `docker-compose-data.yml` for persisted Postgres/Redis volumes. Combine with `docker-compose.yml` when bringing the stack up.
+
+## Env and migrations
+- Copy `.env.example` to `.env` and set credentials/keys.
+- Run migrations via `python -m apps.console.migrate_db` (uses settings from `.env`).
+- Logs are structured JSON to stdout; artifacts and reports live under `out/`.

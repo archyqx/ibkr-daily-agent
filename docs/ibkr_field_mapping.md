@@ -1,4 +1,7 @@
 # IBKR Field Mapping → Broker Schemas
+_Last updated: 2026-01-14_
+
+Note: Field names may vary by API wrapper; always persist `raw_json` blobs for forward compatibility.
 
 ## AccountSnapshot
 | IBKR API Field | Broker Schema Field |
