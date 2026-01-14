@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from libs.data_services_domain.canonicalize import canonicalize_url
+from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
 from libs.data_services_domain.contracts import ParsedResult
 from libs.data_services_domain.dedup import build_dedup_key, normalize_title
 from libs.data_services_domain.parsing.base import SourceAdapter
@@ -47,7 +47,14 @@ class JsonAdapter(SourceAdapter):
             published_at = _parse_dt(item.get("published_at"))
             event_time = published_at or datetime.now(timezone.utc)
             ingested_at = datetime.now(timezone.utc)
-            dedup_key = build_dedup_key(title, canonical_url, item.get("published_at"), item.get("source_name"))
+            dedup_key = build_dedup_key(
+                title,
+                canonical_url,
+                item.get("published_at"),
+                item.get("source_name"),
+                guid=item.get("guid"),
+                item_id=item.get("id"),
+            )
             event = Event(
                 event_id=uuid4(),
                 event_time=event_time,
@@ -72,6 +79,8 @@ class JsonAdapter(SourceAdapter):
                 domain = canonical_url.split("/")[2] if canonical_url else ""
             except Exception:
                 domain = ""
+            if not domain and url:
+                domain = get_domain_from_url(url)
 
             content_hash = _content_hash(normalize_title(title), canonical_url or url)
             evidence_id = uuid5(NAMESPACE_URL, content_hash)

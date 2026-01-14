@@ -35,6 +35,24 @@ def get_source(domain: str) -> Optional[Dict[str, object]]:
     return None
 
 
+def infer_tier(domain: str, source_name: Optional[str], source_type: Optional[str], registry: Optional[Dict[str, object]] = None) -> tuple[str, str]:
+    registry = registry or load_registry()
+    source_entry = get_source(domain)
+    if source_entry and source_entry.get("enabled", True):
+        return source_entry.get("tier_default", "C"), "registry_match"
+
+    fallback_by_source = {
+        "regulator": "S",
+        "exchange": "S",
+        "company_ir": "S",
+        "filing": "A",
+        "media": "B",
+        "social": "C",
+    }
+    tier = fallback_by_source.get(source_type or "", "C")
+    return tier, "fallback_by_source"
+
+
 def infer_credibility(evidence: Evidence) -> str:
     source_entry = get_source(evidence.domain)
     if source_entry and source_entry.get("enabled", True):

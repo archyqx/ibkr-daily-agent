@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import List
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from libs.data_services_domain.canonicalize import canonicalize_url
+from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
 from libs.data_services_domain.contracts import ParsedResult
 from libs.data_services_domain.dedup import build_dedup_key, normalize_title
 from libs.data_services_domain.parsing.base import SourceAdapter
@@ -35,7 +35,14 @@ class RSSAdapter(SourceAdapter):
             published_at = self._parse_dt(item.get("published"))
             event_time = published_at or datetime.now(timezone.utc)
             ingested_at = datetime.now(timezone.utc)
-            dedup_key = build_dedup_key(title, canonical_url, item.get("published"), item.get("source_name", self.source_name))
+            dedup_key = build_dedup_key(
+                title,
+                canonical_url,
+                item.get("published"),
+                item.get("source_name", self.source_name),
+                guid=item.get("guid"),
+                item_id=item.get("id"),
+            )
 
             event = Event(
                 event_id=uuid4(),
@@ -60,6 +67,8 @@ class RSSAdapter(SourceAdapter):
                 domain = canonical_url.split("/")[2] if canonical_url else ""
             except Exception:
                 domain = ""
+            if not domain and url:
+                domain = get_domain_from_url(url)
 
             content_hash = uuid5(NAMESPACE_URL, f"{normalize_title(title)}|{canonical_url or url}").hex
             tier, _ = infer_cred_tier(domain=domain, source_name=item.get("source_name", self.source_name), source_type=item.get("source_type", "media"))

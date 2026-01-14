@@ -19,6 +19,8 @@ class SkipReason(str, Enum):
 class RawItem:
     source_name: str
     payload: Dict[str, object]
+    guid: str | None = None
+    item_id: str | None = None
 
 
 @dataclass

@@ -18,12 +18,27 @@ def normalize_url(url: Optional[str]) -> str:
     return normalized.lower()
 
 
-def build_dedup_key(title: str, canonical_url: Optional[str], published_at: Optional[str], source_name: Optional[str]) -> str:
-    parts = [
-        normalize_title(title),
-        normalize_url(canonical_url),
-        (published_at or "").strip().lower(),
-        (source_name or "").strip().lower(),
-    ]
-    joined = "|".join(parts)
+def build_dedup_key(
+    title: str,
+    canonical_url: Optional[str],
+    published_at: Optional[str],
+    source_name: Optional[str],
+    guid: Optional[str] = None,
+    item_id: Optional[str] = None,
+) -> str:
+    source = (source_name or "").strip().lower()
+    if guid:
+        joined = f"{source}|{guid.strip().lower()}"
+        return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+    if item_id:
+        joined = f"{source}|{item_id.strip().lower()}"
+        return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+
+    normalized_url = normalize_url(canonical_url)
+    if normalized_url:
+        joined = f"{source}|{normalized_url}"
+        return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+
+    pub_bucket = (published_at or "").strip().lower()
+    joined = "|".join([source, normalize_title(title), pub_bucket])
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()

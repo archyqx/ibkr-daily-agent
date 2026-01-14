@@ -55,11 +55,11 @@ def _upsert_event(parsed: ParsedResult, result: IngestResult) -> UUID:
 
 def _process_evidence(evidences: Iterable[Evidence], event_id: UUID, result: IngestResult) -> None:
     for ev in evidences:
-        ev.event_id = event_id
-        inserted = upsert_evidence(ev)
+        ev_to_store = ev.model_copy(update={"event_id": event_id})
+        inserted = upsert_evidence(ev_to_store)
         if inserted:
             result.evidence_inserted += 1
         else:
             result.evidence_skipped += 1
-        link_event_evidence(event_id, ev.evidence_id)
+        link_event_evidence(event_id, ev_to_store.evidence_id)
         result.evidence_linked += 1
