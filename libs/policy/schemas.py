@@ -104,7 +104,7 @@ class LLMPolicy(BaseModel):
     fallback_providers: List[str] = Field(default_factory=list)
     max_daily_usd: Optional[float] = None
     max_per_request_usd: Optional[float] = None
-    min_cred_tier_for_llm_summaries: Optional[str] = None
+    min_cred_tier_for_llm: Optional[str] = None
 
 
 class Policy(BaseModel):

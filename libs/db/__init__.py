@@ -12,10 +12,12 @@ from libs.db.repo import (
     insert_order_intent,
     insert_order_snapshots,
     insert_position_snapshots,
+    insert_llm_usage,
     insert_tca,
     latest_account_snapshot,
     latest_positions_snapshot,
     link_event_evidence,
+    aggregate_llm_spend,
 )
 
 __all__ = [
@@ -26,6 +28,8 @@ __all__ = [
     "insert_order_snapshots",
     "insert_execution_fills",
     "insert_marketdata_meta",
+    "insert_llm_usage",
+    "aggregate_llm_spend",
     "latest_account_snapshot",
     "latest_positions_snapshot",
     "insert_event",

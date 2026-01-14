@@ -19,8 +19,6 @@ from libs.schemas import (
 )
 from libs.schemas.broker import ExecutionFill, MarketDataMeta
 from libs.schemas.tca import TCAMetrics
-
-
 def insert_event(event: Event) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -360,3 +358,63 @@ def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
             )
             rows = cur.fetchall()
             return [PositionSnapshot.model_validate(r) for r in rows] if rows else []
+
+
+def insert_llm_usage(
+    usage_id: UUID,
+    ts: datetime,
+    provider: str,
+    model: str,
+    task: Optional[str],
+    input_tokens: Optional[int],
+    output_tokens: Optional[int],
+    estimated_cost_usd: Optional[float],
+    actual_cost_usd: Optional[float],
+    request_meta,
+    response_meta,
+) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO llm_usage (
+                    usage_id, ts, provider, model, task, input_tokens, output_tokens,
+                    estimated_cost_usd, actual_cost_usd, request_meta, response_meta
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                )
+                """,
+                (
+                    usage_id,
+                    ts,
+                    provider,
+                    model,
+                    task,
+                    input_tokens,
+                    output_tokens,
+                    estimated_cost_usd,
+                    actual_cost_usd,
+                    request_meta,
+                    response_meta,
+                ),
+            )
+        conn.commit()
+
+
+def aggregate_llm_spend(period: str, provider: Optional[str] = None) -> List[dict]:
+    if period not in {"day", "month"}:
+        raise ValueError("period must be 'day' or 'month'")
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            query = """
+                SELECT date_trunc(%s, ts) AS bucket,
+                       COALESCE(SUM(COALESCE(actual_cost_usd, estimated_cost_usd)), 0) AS total_cost
+                FROM llm_usage
+            """
+            params = [period]
+            if provider:
+                query += " WHERE provider = %s"
+                params.append(provider)
+            query += " GROUP BY bucket ORDER BY bucket DESC"
+            cur.execute(query, params)
+            return cur.fetchall()

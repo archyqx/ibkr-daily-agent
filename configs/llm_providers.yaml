@@ -4,13 +4,58 @@ providers:
     base_url: https://api.openai.com/v1
     auth_env: OPENAI_API_KEY
     default_model: placeholder
+    default_task_models:
+      summarize: placeholder
+      classify: placeholder
+      route: placeholder
+    fallback_providers: ["xai"]
+    budgets:
+      monthly_budget_usd: 200.0
+      daily_budget_usd: 25.0
+      per_request_budget_usd: 2.0
+    limits:
+      rpm_limit: 3000
+      tpm_limit: 180000
+    price_table_usd_per_1k_tokens:
+      input: 0.0
+      output: 0.0
   - name: gemini
     type: gemini
     base_url: https://generativelanguage.googleapis.com
     auth_env: GEMINI_API_KEY
     default_model: placeholder
+    default_task_models:
+      summarize: placeholder
+      classify: placeholder
+      route: placeholder
+    fallback_providers: ["openai"]
+    budgets:
+      monthly_budget_usd: 150.0
+      daily_budget_usd: 20.0
+      per_request_budget_usd: 1.5
+    limits:
+      rpm_limit: 2000
+      tpm_limit: 120000
+    price_table_usd_per_1k_tokens:
+      input: 0.0
+      output: 0.0
   - name: xai
     type: openai_compatible
     base_url: https://api.x.ai/v1
     auth_env: XAI_API_KEY
     default_model: placeholder
+    default_task_models:
+      summarize: placeholder
+      classify: placeholder
+      route: placeholder
+    fallback_providers: ["openai"]
+    budgets:
+      monthly_budget_usd: 100.0
+      daily_budget_usd: 10.0
+      per_request_budget_usd: 1.0
+    limits:
+      rpm_limit: 1500
+      tpm_limit: 90000
+    price_table_usd_per_1k_tokens:
+      input: 0.0
+      output: 0.0
