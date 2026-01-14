@@ -1,0 +1,35 @@
+[
+  {
+    "title": "Acme Corp announces Q4 earnings beat",
+    "url": "https://ir.acme.com/news/releases/q4-earnings",
+    "published_at": "2026-01-14T09:00:00Z",
+    "source_name": "Acme IR",
+    "source_type": "company_ir",
+    "domain": "ir.acme.com",
+    "snippet": "Revenue up 12% YoY with stronger margins.",
+    "tickers": ["ACME"],
+    "event_type": "earnings"
+  },
+  {
+    "title": "Regulator updates capital requirements",
+    "url": "https://sec.gov/updates/capital-requirements-2026",
+    "published_at": "2026-01-14T08:30:00Z",
+    "source_name": "SEC",
+    "source_type": "regulator",
+    "domain": "sec.gov",
+    "snippet": "New buffer ratios to be phased in over two years.",
+    "tickers": ["XLF"],
+    "event_type": "regulation"
+  },
+  {
+    "title": "Major bank issues cautious guidance",
+    "url": "https://www.reuters.com/markets/bank-guidance-2026",
+    "published_at": "2026-01-14T07:00:00Z",
+    "source_name": "Reuters",
+    "source_type": "media",
+    "domain": "reuters.com",
+    "snippet": "CEO notes softer trading revenue outlook.",
+    "tickers": ["BIGB"],
+    "event_type": "guidance"
+  }
+]

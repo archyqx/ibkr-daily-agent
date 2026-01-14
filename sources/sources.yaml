@@ -1,0 +1,28 @@
+tier_s_allow_domains:
+  - sec.gov
+  - ir.nasdaq.com
+  - hkex.com.hk
+  - nyse.com
+  - lseg.com
+  - treasury.gov
+  - ecb.europa.eu
+  - ir.apple.com
+  - ir.microsoft.com
+  - newsroom.company.com
+
+tier_a_allow_domains:
+  - bloomberg.com
+  - reuters.com
+  - ft.com
+  - wsj.com
+  - sec-api-placeholder.com
+
+tier_b_sources:
+  rss:
+    - https://feeds.finance.example.com/markets
+    - https://feeds.news.example.com/earnings
+
+tier_c_sources:
+  social:
+    - https://x.com/search?q=finance
+    - https://reddit.com/r/stocks

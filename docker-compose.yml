@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  postgres:
+    extends:
+      file: docker-compose-data.yml
+      service: postgres
+
+  redis:
+    extends:
+      file: docker-compose-data.yml
+      service: redis
+
+  data_services:
+    build: ./services/data_services
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
+      REDIS_URL: redis://redis:6379/0
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8001:8000"
+
+  odds_engine:
+    build: ./services/odds_engine
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      - postgres
+    ports:
+      - "8002:8000"
+
+  report_service:
+    build: ./services/report_service
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: postgres://root:root@postgres:5432/ibkr_agent
+      PYTHONUNBUFFERED: "1"
+    depends_on:
+      - postgres
+    ports:
+      - "8003:8000"

@@ -1,0 +1,27 @@
+services:
+  postgres:
+    image: postgres:14.2
+    container_name: ibkr_postgres
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: ibkr_agent
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - ../ibkr-daily-agent-data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2.8
+    container_name: ibkr_redis
+    ports:
+      - "6379:6379"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ../ibkr-daily-agent-data/redis/data:/redis/data/:rw
+      - ../ibkr-daily-agent-data/redis/conf:/redis/config:rw
+    command: redis-server /redis/config/redis.conf
+    restart: unless-stopped
