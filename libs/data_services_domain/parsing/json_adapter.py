@@ -3,12 +3,13 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from typing import List, Optional
-from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from libs.data_services_domain.canonicalize import canonicalize_url
+from libs.data_services_domain.contracts import ParsedResult
 from libs.data_services_domain.dedup import build_dedup_key, normalize_title
 from libs.data_services_domain.parsing.base import SourceAdapter
-from libs.data_services_domain import credibility
+from libs.data_services_domain.credibility import infer_cred_tier
 from libs.schemas import Event, Evidence
 
 
@@ -37,8 +38,8 @@ class JsonAdapter(SourceAdapter):
     def fetch(self) -> List[dict]:
         raise NotImplementedError("JsonAdapter fetch should be provided externally")
 
-    def parse(self, raw_items: List[dict]) -> List[tuple]:
-        parsed = []
+    def parse(self, raw_items: List[dict]) -> List[ParsedResult]:
+        parsed: List[ParsedResult] = []
         for item in raw_items:
             title = item.get("title", "")
             url = item.get("url", "")
@@ -74,12 +75,13 @@ class JsonAdapter(SourceAdapter):
 
             content_hash = _content_hash(normalize_title(title), canonical_url or url)
             evidence_id = uuid5(NAMESPACE_URL, content_hash)
+            tier, _ = infer_cred_tier(domain=domain, source_name=item.get("source_name", self.source_name), source_type=item.get("source_type", "media"))
             evidence = Evidence(
                 evidence_id=evidence_id,
                 event_id=event.event_id,
                 source_name=item.get("source_name", self.source_name),
                 source_type=item.get("source_type", "media"),
-                cred_tier=item.get("cred_tier", "C"),
+                cred_tier=tier,
                 url=url,
                 url_canonical=canonical_url,
                 domain=domain,
@@ -93,8 +95,7 @@ class JsonAdapter(SourceAdapter):
                 last_modified=None,
                 quote_spans=None,
             )
-            evidence = credibility.ensure_credibility(evidence)
-            parsed.append((event, [evidence]))
+            parsed.append(ParsedResult(event=event, evidences=[evidence]))
         return parsed
 
 

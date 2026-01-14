@@ -42,6 +42,28 @@ def insert_event(event: Event) -> None:
         conn.commit()
 
 
+def upsert_event(event: Event) -> bool:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO events (
+                    event_id, event_time, ingested_at, title, summary, content_text, language, country,
+                    tickers, asset_class, event_type, severity, dedup_key, canonical_url,
+                    source_primary, raw_ref
+                ) VALUES (
+                    %(event_id)s, %(event_time)s, %(ingested_at)s, %(title)s, %(summary)s, %(content_text)s,
+                    %(language)s, %(country)s, %(tickers)s, %(asset_class)s, %(event_type)s, %(severity)s,
+                    %(dedup_key)s, %(canonical_url)s, %(source_primary)s, %(raw_ref)s
+                )
+                ON CONFLICT (dedup_key) DO NOTHING
+                """,
+                event.model_dump(),
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+
 def insert_evidence(evidence: Evidence) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -62,6 +84,29 @@ def insert_evidence(evidence: Evidence) -> None:
                 evidence.model_dump(),
             )
         conn.commit()
+
+
+def upsert_evidence(evidence: Evidence) -> bool:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO evidence (
+                    evidence_id, event_id, source_name, source_type, cred_tier, url, url_canonical,
+                    domain, title, snippet, published_at, retrieved_at, content_hash, http_status,
+                    etag, last_modified, quote_spans
+                ) VALUES (
+                    %(evidence_id)s, %(event_id)s, %(source_name)s, %(source_type)s, %(cred_tier)s,
+                    %(url)s, %(url_canonical)s, %(domain)s, %(title)s, %(snippet)s, %(published_at)s,
+                    %(retrieved_at)s, %(content_hash)s, %(http_status)s, %(etag)s, %(last_modified)s,
+                    %(quote_spans)s
+                )
+                ON CONFLICT (evidence_id) DO NOTHING
+                """,
+                evidence.model_dump(),
+            )
+            conn.commit()
+            return cur.rowcount > 0
 
 
 def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None) -> None:
@@ -419,4 +464,55 @@ def aggregate_llm_spend(period: str, provider: Optional[str] = None) -> List[dic
                 params.append(provider)
             query += " GROUP BY bucket ORDER BY bucket DESC"
             cur.execute(query, params)
+            return cur.fetchall()
+
+
+def query_events(filters: dict) -> List[dict]:
+    clauses = []
+    params: List[object] = []
+    if "dedup_key" in filters:
+        clauses.append("dedup_key = %s")
+        params.append(filters["dedup_key"])
+    if "start_time" in filters:
+        clauses.append("event_time >= %s")
+        params.append(filters["start_time"])
+    if "end_time" in filters:
+        clauses.append("event_time <= %s")
+        params.append(filters["end_time"])
+    if "source_primary" in filters:
+        clauses.append("source_primary = %s")
+        params.append(filters["source_primary"])
+    if "event_type" in filters:
+        clauses.append("event_type = %s")
+        params.append(filters["event_type"])
+    if "ticker" in filters:
+        clauses.append("%s = ANY(tickers)")
+        params.append(filters["ticker"])
+
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM events
+                {where_clause}
+                ORDER BY event_time DESC
+                """,
+                params,
+            )
+            return cur.fetchall()
+
+
+def query_evidence_for_event(event_id: UUID) -> List[dict]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT * FROM evidence
+                WHERE event_id = %s
+                ORDER BY retrieved_at DESC
+                """,
+                (event_id,),
+            )
             return cur.fetchall()
