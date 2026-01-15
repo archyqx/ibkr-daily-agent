@@ -21,7 +21,7 @@ PG_DSN = os.getenv(
     "postgresql://root:root@127.0.0.1:5432/ibkr_agent",
 )
  
- def assert_items_out_semantics(resp: dict, expected_n: int):
+def assert_items_out_semantics(resp: dict, expected_n: int):
     items_out = resp.get("items_out")
     if items_out is None:
         raise AssertionError("[P1] items_out missing from response")
@@ -220,6 +220,14 @@ def main() -> None:
 
     after2 = counts()
     print("DB counts AFTER RUN2:", after2)
+    if after2["events"] != after1["events"]:
+        raise AssertionError(f"[P1] events count changed on duplicate ingest: {after1['events']} -> {after2['events']}")
+    if after2["evidence"] != after1["evidence"]:
+        raise AssertionError(f"[P1] evidence count changed on duplicate ingest: {after1['evidence']} -> {after2['evidence']}")
+    if after2["event_evidence"] != after1["event_evidence"]:
+        raise AssertionError(
+            f"[P1] event_evidence count changed on duplicate ingest: {after1['event_evidence']} -> {after2['event_evidence']}"
+        )
 
     # RUN3 force new event
     r3 = post_items(make_new_event_variant(items))

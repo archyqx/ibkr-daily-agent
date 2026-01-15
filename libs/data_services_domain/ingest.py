@@ -73,13 +73,14 @@ def _process_evidence(evidences: Iterable[Evidence], event_id: UUID, result: Ing
     evidence_id_used: UUID = evidences[0].evidence_id  # assume at least one checked above
     for ev in evidences:
         ev_to_store = ev.model_copy(update={"event_id": event_id})
-        inserted = repo_upsert_evidence(ev_to_store)
-        if inserted:
+        created, ev_id = repo_upsert_evidence(ev_to_store)
+        if created:
             result.evidence_inserted += 1
         else:
             result.evidence_skipped += 1
-        repo_link(event_id, ev_to_store.evidence_id)
-        result.evidence_linked += 1
-        result.evidence_ids.append(ev_to_store.evidence_id)
-        evidence_id_used = ev_to_store.evidence_id
+        linked = repo_link(event_id, ev_id)
+        if linked:
+            result.evidence_linked += 1
+        result.evidence_ids.append(ev_id)
+        evidence_id_used = ev_id
     return evidence_id_used

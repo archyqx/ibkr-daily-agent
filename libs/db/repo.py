@@ -100,8 +100,8 @@ def insert_evidence(evidence: Evidence) -> None:
         conn.commit()
 
 
-def upsert_evidence(evidence: Evidence) -> bool:
-    data = evidence.model_dump()
+def upsert_evidence(evidence: Evidence) -> tuple[bool, UUID]:
+    data = _db_dump(evidence)
     for k in ("url", "url_canonical"):
         if data.get(k) is not None:
             data[k] = str(data[k])
@@ -120,15 +120,31 @@ def upsert_evidence(evidence: Evidence) -> bool:
                     %(retrieved_at)s, %(content_hash)s, %(http_status)s, %(etag)s, %(last_modified)s,
                     %(quote_spans)s
                 )
-                ON CONFLICT (evidence_id) DO NOTHING
+                ON CONFLICT (url_canonical, content_hash) DO NOTHING
+                RETURNING evidence_id
                 """,
-                _db_dump(evidence),
+                data,
             )
+            if cur.rowcount:
+                conn.commit()
+                return True, evidence.evidence_id
+
+            cur.execute(
+                """
+                SELECT evidence_id FROM evidence
+                WHERE url_canonical = %s AND content_hash = %s
+                LIMIT 1
+                """,
+                (data.get("url_canonical"), data.get("content_hash")),
+            )
+            row = cur.fetchone()
             conn.commit()
-            return cur.rowcount > 0
+            if row and row[0]:
+                return False, row[0]
+            raise RuntimeError("Evidence conflict detected but existing evidence_id not found")
 
 
-def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None) -> None:
+def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None) -> bool:
     link_uuid = link_id or uuid.uuid4()
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -141,6 +157,7 @@ def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUI
                 (link_uuid, event_id, evidence_id),
             )
         conn.commit()
+        return cur.rowcount > 0
 
 
 def insert_gate_evaluation(
