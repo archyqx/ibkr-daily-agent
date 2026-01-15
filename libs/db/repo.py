@@ -545,10 +545,154 @@ def query_evidence_for_event(event_id: UUID) -> List[dict]:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT * FROM evidence
-                WHERE event_id = %s
-                ORDER BY retrieved_at DESC
+                SELECT e.*, l.id as link_id
+                FROM event_evidence l
+                JOIN evidence e ON e.evidence_id = l.evidence_id
+                WHERE l.event_id = %s
+                ORDER BY e.retrieved_at DESC
                 """,
                 (event_id,),
+            )
+            return cur.fetchall()
+
+
+def get_event_by_id(event_id: UUID) -> Optional[dict]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT * FROM events WHERE event_id = %s", (event_id,))
+            return cur.fetchone()
+
+
+def list_events(filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+    clauses = []
+    params: List[object] = []
+    if "ticker" in filters:
+        clauses.append("%s = ANY(tickers)")
+        params.append(filters["ticker"])
+    if "start_time" in filters:
+        clauses.append("event_time >= %s")
+        params.append(filters["start_time"])
+    if "end_time" in filters:
+        clauses.append("event_time <= %s")
+        params.append(filters["end_time"])
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    cursor_clause = ""
+    if cursor:
+        op = "<" if order == "desc" else ">"
+        cursor_clause = f" AND (event_time, event_id) {op} (%s, %s)" if where_clause else f"WHERE (event_time, event_id) {op} (%s, %s)"
+        params.extend(cursor)
+        where_clause = where_clause or ""
+
+    order_clause = "DESC" if order == "desc" else "ASC"
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM events
+                {where_clause} {cursor_clause}
+                ORDER BY event_time {order_clause}, event_id {order_clause}
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
+def get_evidence_by_id(evidence_id: UUID) -> Optional[dict]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT * FROM evidence WHERE evidence_id = %s", (evidence_id,))
+            return cur.fetchone()
+
+
+def list_evidence(filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+    clauses = []
+    params: List[object] = []
+    if "url" in filters:
+        clauses.append("url = %s")
+        params.append(filters["url"])
+    if "url_canonical" in filters:
+        clauses.append("url_canonical = %s")
+        params.append(filters["url_canonical"])
+    if "content_hash" in filters:
+        clauses.append("content_hash = %s")
+        params.append(filters["content_hash"])
+    if "source_name" in filters:
+        clauses.append("source_name = %s")
+        params.append(filters["source_name"])
+    if "start_time" in filters:
+        clauses.append("retrieved_at >= %s")
+        params.append(filters["start_time"])
+    if "end_time" in filters:
+        clauses.append("retrieved_at <= %s")
+        params.append(filters["end_time"])
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    cursor_clause = ""
+    if cursor:
+        op = "<" if order == "desc" else ">"
+        cursor_clause = f" AND (retrieved_at, evidence_id) {op} (%s, %s)" if where_clause else f"WHERE (retrieved_at, evidence_id) {op} (%s, %s)"
+        params.extend(cursor)
+
+    order_clause = "DESC" if order == "desc" else "ASC"
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM evidence
+                {where_clause} {cursor_clause}
+                ORDER BY retrieved_at {order_clause}, evidence_id {order_clause}
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
+def list_evidence_for_event(event_id: UUID, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+    params: List[object] = [event_id]
+    cursor_clause = ""
+    if cursor:
+        op = "<" if order == "desc" else ">"
+        cursor_clause = f" AND (e.retrieved_at, e.evidence_id) {op} (%s, %s)"
+        params.extend(cursor)
+    order_clause = "DESC" if order == "desc" else "ASC"
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT e.*, l.id as link_id
+                FROM event_evidence l
+                JOIN evidence e ON e.evidence_id = l.evidence_id
+                WHERE l.event_id = %s
+                {cursor_clause}
+                ORDER BY e.retrieved_at {order_clause}, e.evidence_id {order_clause}
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
+def list_events_for_ticker(ticker: str, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+    params: List[object] = [ticker]
+    cursor_clause = ""
+    if cursor:
+        op = "<" if order == "desc" else ">"
+        cursor_clause = f" AND (event_time, event_id) {op} (%s, %s)"
+        params.extend(cursor)
+    order_clause = "DESC" if order == "desc" else "ASC"
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM events
+                WHERE %s = ANY(tickers)
+                {cursor_clause}
+                ORDER BY event_time {order_clause}, event_id {order_clause}
+                LIMIT %s
+                """,
+                params + [limit],
             )
             return cur.fetchall()
