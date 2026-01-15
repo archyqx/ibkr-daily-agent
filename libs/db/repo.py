@@ -20,6 +20,16 @@ from libs.schemas import (
 from libs.schemas.broker import ExecutionFill, MarketDataMeta
 from libs.schemas.tca import TCAMetrics
 
+def _to_db_str(v):
+    if v is None:
+        return None
+    # Pydantic HttpUrl / AnyUrl 都可以 str()
+    return str(v)
+
+def _db_dump(model):
+    # Pydantic v2: mode="json" 会把 HttpUrl/UUID 等变成可序列化类型
+    return model.model_dump(mode="json")
+
 
 def insert_event(event: Event) -> None:
     with get_connection() as conn:
@@ -37,12 +47,16 @@ def insert_event(event: Event) -> None:
                 )
                 ON CONFLICT (event_id) DO NOTHING
                 """,
-                event.model_dump(),
+                _db_dump(event),
             )
         conn.commit()
 
 
 def upsert_event(event: Event) -> bool:
+    data = event.model_dump()  # 保留 datetime/uuid 原生
+    if data.get("canonical_url") is not None:
+        data["canonical_url"] = str(data["canonical_url"])
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -58,7 +72,7 @@ def upsert_event(event: Event) -> bool:
                 )
                 ON CONFLICT (dedup_key) DO NOTHING
                 """,
-                event.model_dump(),
+                _db_dump(event),
             )
             conn.commit()
             return cur.rowcount > 0
@@ -81,12 +95,17 @@ def insert_evidence(evidence: Evidence) -> None:
                 )
                 ON CONFLICT (evidence_id) DO NOTHING
                 """,
-                evidence.model_dump(),
+                _db_dump(evidence),
             )
         conn.commit()
 
 
 def upsert_evidence(evidence: Evidence) -> bool:
+    data = evidence.model_dump()
+    for k in ("url", "url_canonical"):
+        if data.get(k) is not None:
+            data[k] = str(data[k])
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -103,7 +122,7 @@ def upsert_evidence(evidence: Evidence) -> bool:
                 )
                 ON CONFLICT (evidence_id) DO NOTHING
                 """,
-                evidence.model_dump(),
+                _db_dump(evidence),
             )
             conn.commit()
             return cur.rowcount > 0
@@ -181,7 +200,7 @@ def insert_order_intent(intent: OrderIntent) -> None:
                     %(strategy_tag)s, %(playbook_id)s, %(gate_result_id)s, %(status)s, %(reason_text)s
                 )
                 """,
-                intent.model_dump(),
+                _db_dump(intent),
             )
         conn.commit()
 
@@ -223,7 +242,7 @@ def insert_tca(tca: TCAMetrics) -> None:
                     %(slippage_bps)s, %(implementation_shortfall_bps)s, %(notes)s
                 )
                 """,
-                tca.model_dump(),
+                _db_dump(tca),
             )
         conn.commit()
 
@@ -266,7 +285,7 @@ def insert_broker_session(session: BrokerSession) -> None:
                 )
                 ON CONFLICT (session_id) DO NOTHING
                 """,
-                session.model_dump(),
+                _db_dump(session),
             )
         conn.commit()
 
@@ -287,7 +306,7 @@ def insert_account_snapshot(snap: AccountSnapshot) -> None:
                     %(gross_position_value)s, %(sma)s, %(raw_json)s
                 )
                 """,
-                snap.model_dump(),
+                _db_dump(snap),
             )
         conn.commit()
 
@@ -310,7 +329,7 @@ def insert_position_snapshots(snaps: List[PositionSnapshot]) -> None:
                     %(beta)s, %(raw_json)s
                 )
                 """,
-                [snap.model_dump() for snap in snaps],
+                [_db_dump(snap) for snap in snaps],
             )
         conn.commit()
 
@@ -331,7 +350,7 @@ def insert_order_snapshots(snaps: List[OrderSnapshot]) -> None:
                     %(status)s, %(submitted_at)s, %(raw_json)s
                 )
                 """,
-                [snap.model_dump() for snap in snaps],
+                [_db_dump(snap) for snap in snaps],
             )
         conn.commit()
 
@@ -352,7 +371,7 @@ def insert_execution_fills(fills: List[ExecutionFill]) -> None:
                     %(raw_json)s
                 )
                 """,
-                [fill.model_dump() for fill in fills],
+                [_db_dump(fill) for fill in fills],
             )
         conn.commit()
 
@@ -371,7 +390,7 @@ def insert_marketdata_meta(items: List[MarketDataMeta]) -> None:
                     %(delayed_seconds)s, %(source)s, %(raw_json)s
                 )
                 """,
-                [item.model_dump() for item in items],
+                [_db_dump(item) for item in items],
             )
         conn.commit()
 

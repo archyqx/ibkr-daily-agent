@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Optional, Tuple
 
 from libs.llm.ledger import daily_spend, insert_llm_usage, monthly_spend
@@ -12,6 +12,12 @@ from libs.llm.token_estimator import estimate_tokens
 class BudgetError(Exception):
     pass
 
+def _db_dump(model) -> dict:
+    # pydantic v2
+    return model.model_dump(mode="json")
+
+def _utc_now():
+    return datetime.now(timezone.utc)
 
 class BudgetManager:
     def __init__(self, provider_registry: Optional[Dict[str, object]] = None):
@@ -65,9 +71,9 @@ class BudgetManager:
             output_tokens=req.max_tokens,
             estimated_cost_usd=est_cost,
             actual_cost_usd=None,
-            request_meta=req.model_dump(),
+            request_meta=_db_dump(req),
             response_meta=None,
-            ts=datetime.utcnow(),
+            ts=_utc_now(),
         )
 
     def record_usage(self, resp: LLMResponse, task: Optional[str] = None, input_tokens: Optional[int] = None, output_tokens: Optional[int] = None) -> None:
@@ -80,6 +86,6 @@ class BudgetManager:
             estimated_cost_usd=None,
             actual_cost_usd=None,
             request_meta=None,
-            response_meta=resp.model_dump(),
-            ts=datetime.utcnow(),
+            response_meta=_db_dump(resp),
+            ts=_utc_now(),
         )
