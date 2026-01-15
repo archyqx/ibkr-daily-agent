@@ -41,6 +41,7 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None, run_id
     total_links = 0
     total_event_ids = []
     total_evidence_ids = []
+    total_items_out = []
     now_ts = datetime.now(timezone.utc)
 
     if not feed.items:
@@ -109,6 +110,8 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None, run_id
             total_event_ids.extend(res.event_ids)
         if res.evidence_ids:
             total_evidence_ids.extend(res.evidence_ids)
+        if res.items_out:
+            total_items_out.extend(res.items_out)
 
     return IngestResultOut(
         run_id=run_identifier,
@@ -118,4 +121,5 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None, run_id
         links_created=total_links,
         event_ids=total_event_ids[:3],
         evidence_ids=total_evidence_ids[:3],
+        items_out=total_items_out,
     )

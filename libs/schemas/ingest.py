@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, HttpUrl
 from pydantic import field_validator
 
 
+#libs/schemas/ingest.py
 class RssItemIn(BaseModel):
     id: Optional[str] = None
     guid: Optional[str] = None
@@ -40,3 +41,13 @@ class IngestResultOut(BaseModel):
     links_created: int
     event_ids: List[UUID] = Field(default_factory=list)
     evidence_ids: List[UUID] = Field(default_factory=list)
+    items_out: List["ItemOut"] = Field(default_factory=list)
+
+
+class ItemOut(BaseModel):
+    input_url: str
+    canonical_url: str
+    dedup_key: str
+    event_id: UUID
+    evidence_id: UUID
+    event_created: bool

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Dict, List
+from typing import Any, Dict, List
+from uuid import UUID
 
 from libs.schemas import Event, Evidence
 
@@ -37,9 +38,11 @@ class IngestResult:
     evidence_linked: int = 0
     evidence_skipped: int = 0
     skipped: List[SkipReason] = field(default_factory=list)
-    errors: List[str] = field(default_factory=list)
-    event_ids: List[str] = field(default_factory=list)
-    evidence_ids: List[str] = field(default_factory=list)
-
+    errors: List[UUID] = field(default_factory=list)
+    event_ids: List[UUID] = field(default_factory=list)
+    evidence_ids: List[UUID] = field(default_factory=list)
+    # ✅ 改这里：domain 只存 dict
+    items_out: List[Dict[str, Any]] = field(default_factory=list)
+    
     def add_skip(self, reason: SkipReason) -> None:
         self.skipped.append(reason)

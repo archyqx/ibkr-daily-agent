@@ -21,6 +21,29 @@ PG_DSN = os.getenv(
     "postgresql://root:root@127.0.0.1:5432/ibkr_agent",
 )
  
+ def assert_items_out_semantics(resp: dict, expected_n: int):
+    items_out = resp.get("items_out")
+    if items_out is None:
+        raise AssertionError("[P1] items_out missing from response")
+
+    if len(items_out) != expected_n:
+        raise AssertionError(f"[P1] items_out length mismatch: {len(items_out)} != {expected_n}")
+
+    created_n = sum(1 for x in items_out if x.get("event_created") is True)
+    skipped_n = sum(1 for x in items_out if x.get("event_created") is False)
+
+    if created_n != resp.get("events_inserted"):
+        raise AssertionError(f"[P1] event_created True count {created_n} != events_inserted {resp.get('events_inserted')}")
+    if skipped_n != resp.get("events_skipped"):
+        raise AssertionError(f"[P1] event_created False count {skipped_n} != events_skipped {resp.get('events_skipped')}")
+
+    event_ids_set = set(resp.get("event_ids") or [])
+    for x in items_out:
+        if x.get("event_id") not in event_ids_set:
+            raise AssertionError(f"[P1] items_out.event_id not in response event_ids: {x.get('event_id')}")
+        if not isinstance(x.get("canonical_url"), str):
+            raise AssertionError(f"[P1] canonical_url must be str: {type(x.get('canonical_url'))}")
+
 
 
 def load_items() -> List[Dict[str, Any]]:
@@ -184,6 +207,7 @@ def main() -> None:
     r1 = post_items(items)
     print_resp("RUN1 (same payload)", r1)
     assert_response_event_ids_exist(r1)
+    assert_items_out_semantics(r1, expected_n=len(items))
 
     after1 = counts()
     print("DB counts AFTER RUN1:", after1)

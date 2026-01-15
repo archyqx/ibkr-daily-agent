@@ -28,6 +28,8 @@ def main() -> None:
         print(f"sample event_ids: {', '.join(str(e) for e in sample_events)}")
     if sample_evidence:
         print(f"sample evidence_ids: {', '.join(str(e) for e in sample_evidence)}")
+    if result.items_out:
+        print(f"items_out count={len(result.items_out)}")
 
 
 if __name__ == "__main__":
