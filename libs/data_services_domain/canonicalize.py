@@ -20,6 +20,12 @@ def canonicalize_url(url: str) -> str:
         return ""
 
     path = parsed.path or "/"
+    # Normalize trailing slash: treat "/a/b" and "/a/b/" as same canonical URL
+    # Keep root path "/" intact.
+    if path != "/":
+        path = path.rstrip("/")
+        if not path:
+            path = "/"
     scheme = parsed.scheme.lower() or "https"
     hostname = parsed.hostname.lower() if parsed.hostname else ""
     port = parsed.port
