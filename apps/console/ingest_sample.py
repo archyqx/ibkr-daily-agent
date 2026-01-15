@@ -15,9 +15,19 @@ def main() -> None:
     sample_path = Path("samples") / "rss_sample.json"
     payload = json.loads(sample_path.read_text(encoding="utf-8"))
     feed = RssFeedIn(items=payload)
-    result = ingest_rss_feed(feed, repo=None)  # repo resolved in ingest layer via db funcs
-    logger.info(f"ingest complete run_id={result.run_id} events_inserted={result.events_inserted} evidence_inserted={result.evidence_inserted}")
-    print(f"run_id={result.run_id} events_inserted={result.events_inserted} events_skipped={result.events_skipped} evidence_inserted={result.evidence_inserted} links_created={result.links_created}")
+    result = ingest_rss_feed(feed)
+    logger.info(
+        f"ingest complete run_id={result.run_id} events_inserted={result.events_inserted} evidence_inserted={result.evidence_inserted}"
+    )
+    sample_events = result.event_ids
+    sample_evidence = result.evidence_ids
+    print(
+        f"run_id={result.run_id} events_inserted={result.events_inserted} events_skipped={result.events_skipped} evidence_inserted={result.evidence_inserted} links_created={result.links_created}"
+    )
+    if sample_events:
+        print(f"sample event_ids: {', '.join(str(e) for e in sample_events)}")
+    if sample_evidence:
+        print(f"sample evidence_ids: {', '.join(str(e) for e in sample_evidence)}")
 
 
 if __name__ == "__main__":

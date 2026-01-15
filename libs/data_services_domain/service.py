@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Protocol
+from typing import Optional, Protocol
 from uuid import uuid4
 
 from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
@@ -23,21 +23,31 @@ class RepoProtocol(Protocol):
     def link_event_evidence(self, event_id, evidence_id, link_id=None): ...
 
 
-def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None) -> IngestResultOut:
-    run_id = uuid4()
-    # now_ts = datetime.now(timezone.utc)
+def _parse_ts(ts: Optional[str], fallback: datetime) -> datetime:
+    if not ts:
+        return fallback
+    try:
+        cleaned = ts.replace("Z", "+00:00") if ts.endswith("Z") else ts
+        return datetime.fromisoformat(cleaned)
+    except Exception:
+        return fallback
+
+
+def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None, run_id=None) -> IngestResultOut:
+    run_identifier = run_id or uuid4()
     total_events_inserted = 0
     total_events_skipped = 0
     total_evidence_inserted = 0
     total_links = 0
+    total_event_ids = []
+    total_evidence_ids = []
     now_ts = datetime.now(timezone.utc)
-    
 
     if not feed.items:
-        logger.info("RSS feed has no items", extra={"source": getattr(feed, "source_name", None), "run_id": str(run_id)})
+        logger.info("RSS feed has no items", extra={"source": getattr(feed, "source_name", None), "run_id": str(run_identifier)})
 
     for item in feed.items:
-        chosen_ts = item.published_at or now_ts
+        chosen_ts = _parse_ts(item.published_at, now_ts)
 
         url = str(item.url)
         canonical_url = canonicalize_url(url)
@@ -54,7 +64,6 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None) -> Ing
         event = Event(
             event_id=uuid4(),
             event_time=chosen_ts,
-            occurred_at=chosen_ts,
             ingested_at=now_ts,
             title=item.title,
             summary=item.snippet,
@@ -83,25 +92,30 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None) -> Ing
             snippet=item.snippet,
             published_at=chosen_ts,
             retrieved_at=now_ts,
-            ingested_at=now_ts,
             content_hash=dedup_key,
             http_status=None,
             etag=None,
             last_modified=None,
             quote_spans=item.raw,
         )
-
         parsed = ParsedResult(event=event, evidences=[evidence])
-        res = ingest_parsed(parsed, now_ts)
+        res = ingest_parsed(parsed, now_ts, repo=repo)
         total_events_inserted += res.events_inserted
         total_events_skipped += res.events_duplicated
         total_evidence_inserted += res.evidence_inserted
         total_links += res.evidence_linked
+        # Use DB-real IDs returned from ingest_parsed (handles dedup)
+        if res.event_ids:
+            total_event_ids.extend(res.event_ids)
+        if res.evidence_ids:
+            total_evidence_ids.extend(res.evidence_ids)
 
     return IngestResultOut(
-        run_id=run_id,
+        run_id=run_identifier,
         events_inserted=total_events_inserted,
         events_skipped=total_events_skipped,
         evidence_inserted=total_evidence_inserted,
         links_created=total_links,
+        event_ids=total_event_ids[:3],
+        evidence_ids=total_evidence_ids[:3],
     )

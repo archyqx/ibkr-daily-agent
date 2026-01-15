@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
 
 from libs.data_services_domain.service import ingest_rss_feed
 from libs.schemas.ingest import IngestResultOut, RssFeedIn
+from services.data_services.app.deps import get_repo
 
 router = APIRouter()
 
@@ -22,6 +23,6 @@ def metrics():
 
 
 @router.post("/ingest/rss-json", response_model=IngestResultOut)
-def ingest_rss_json(feed: RssFeedIn):
-    result = ingest_rss_feed(feed)
+def ingest_rss_json(feed: RssFeedIn, repo=Depends(get_repo)):
+    result = ingest_rss_feed(feed, repo=repo)
     return result

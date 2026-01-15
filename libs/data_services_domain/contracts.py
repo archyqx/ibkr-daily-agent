@@ -38,6 +38,8 @@ class IngestResult:
     evidence_skipped: int = 0
     skipped: List[SkipReason] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
+    event_ids: List[str] = field(default_factory=list)
+    evidence_ids: List[str] = field(default_factory=list)
 
     def add_skip(self, reason: SkipReason) -> None:
         self.skipped.append(reason)
