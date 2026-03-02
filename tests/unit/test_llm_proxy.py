@@ -50,3 +50,15 @@ def test_cli_proxy_complete_raises_when_cli_fails(monkeypatch):
         assert False, "should raise RuntimeError"
     except RuntimeError as e:
         assert "boom" in str(e)
+
+
+def test_llm_public_exports_are_simplified():
+    """libs.llm 只导出简化后的公共 API。"""
+    import libs.llm as llm
+
+    assert "CLIProxyClient" in llm.__all__
+    assert "LLMRequest" in llm.__all__
+    assert "LLMResponse" in llm.__all__
+    assert "estimate_tokens" in llm.__all__
+    assert "BudgetManager" not in llm.__all__
+    assert "RateLimiter" not in llm.__all__
