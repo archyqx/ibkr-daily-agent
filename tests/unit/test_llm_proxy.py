@@ -1,5 +1,7 @@
 """CLIProxyClient 单元测试。"""
 
+from pathlib import Path
+
 from libs.llm.schemas import LLMMessage, LLMRequest
 from libs.llm.proxy import CLIProxyClient
 
@@ -83,3 +85,9 @@ def test_removed_llm_modules_are_not_importable():
             assert False, f"{name} should be removed"
         except ModuleNotFoundError:
             pass
+
+
+def test_legacy_llm_config_files_removed():
+    """旧版 LLM 配置文件已删除。"""
+    assert not Path("configs/llm_providers.yaml").exists()
+    assert not Path("configs/model_routing.yaml").exists()
