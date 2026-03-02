@@ -514,3 +514,20 @@ docs/ 仅用于长期知识沉淀，不构成契约源；契约仍以 openspec/s
 - 合并前必须在阶段性输出中列出：
   - 本次更新了哪些 docs 分片
   - 对应的 spec 路径引用（若涉及接口/数据）
+
+---
+
+## 十三、分层 AGENTS 路由（/init-deep，max-depth=3）
+
+根目录 `AGENTS.md` 负责全局契约与流程；子目录 `AGENTS.md` 只写本目录“哪里看、怎么做、不能做什么”，并遵循以下路由：
+
+- `apps/AGENTS.md`：控制台脚本与运维入口（migrate/ingest 等）
+- `libs/AGENTS.md`：领域库与共享模块（schema、policy、llm、db）
+- `services/AGENTS.md`：服务层公共约束
+- `services/data_services/AGENTS.md`：FastAPI 查询/摄入服务细则
+- `tools/AGENTS.md`：烟雾测试与一致性检查脚本
+- `tests/AGENTS.md`：pytest 组织与测试约定
+- `infra/migrations/AGENTS.md`：SQL 迁移规则与回滚约束
+- `docs/AGENTS.md`：文档分片、事实来源与契约引用规则
+
+冲突处理：子目录规则不得与根规则冲突；若冲突，以根目录 `AGENTS.md` 为准。
