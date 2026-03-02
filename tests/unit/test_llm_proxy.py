@@ -91,3 +91,10 @@ def test_legacy_llm_config_files_removed():
     """旧版 LLM 配置文件已删除。"""
     assert not Path("configs/llm_providers.yaml").exists()
     assert not Path("configs/model_routing.yaml").exists()
+
+
+def test_repo_no_llm_usage_functions():
+    """libs/db/repo.py 中不再包含 LLM usage 相关函数。"""
+    content = Path("libs/db/repo.py").read_text(encoding="utf-8")
+    assert "def insert_llm_usage(" not in content
+    assert "def aggregate_llm_spend(" not in content

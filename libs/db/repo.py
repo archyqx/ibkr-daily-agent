@@ -20,11 +20,13 @@ from libs.schemas import (
 from libs.schemas.broker import ExecutionFill, MarketDataMeta
 from libs.schemas.tca import TCAMetrics
 
+
 def _to_db_str(v):
     if v is None:
         return None
     # Pydantic HttpUrl / AnyUrl 都可以 str()
     return str(v)
+
 
 def _db_dump(model):
     # Pydantic v2: mode="json" 会把 HttpUrl/UUID 等变成可序列化类型
@@ -141,10 +143,14 @@ def upsert_evidence(evidence: Evidence) -> tuple[bool, UUID]:
             conn.commit()
             if row and row[0]:
                 return False, row[0]
-            raise RuntimeError("Evidence conflict detected but existing evidence_id not found")
+            raise RuntimeError(
+                "Evidence conflict detected but existing evidence_id not found"
+            )
 
 
-def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None) -> bool:
+def link_event_evidence(
+    event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None
+) -> bool:
     link_uuid = link_id or uuid.uuid4()
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -240,7 +246,16 @@ def insert_fill(
                     fill_id, intent_id, ts, fill_qty, fill_price, venue, commission, liquidity_flag
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
-                (fill_id, intent_id, ts, fill_qty, fill_price, venue, commission, liquidity_flag),
+                (
+                    fill_id,
+                    intent_id,
+                    ts,
+                    fill_qty,
+                    fill_price,
+                    venue,
+                    commission,
+                    liquidity_flag,
+                ),
             )
         conn.commit()
 
@@ -282,7 +297,16 @@ def insert_audit(
                     audit_id, intent_id, ts, gate_result_id, emotion_tag, rule_violations, score, notes
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
-                (audit_id, intent_id, ts, gate_result_id, emotion_tag, rule_violations, score, notes),
+                (
+                    audit_id,
+                    intent_id,
+                    ts,
+                    gate_result_id,
+                    emotion_tag,
+                    rule_violations,
+                    score,
+                    notes,
+                ),
             )
         conn.commit()
 
@@ -443,66 +467,6 @@ def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
             return [PositionSnapshot.model_validate(r) for r in rows] if rows else []
 
 
-def insert_llm_usage(
-    usage_id: UUID,
-    ts: datetime,
-    provider: str,
-    model: str,
-    task: Optional[str],
-    input_tokens: Optional[int],
-    output_tokens: Optional[int],
-    estimated_cost_usd: Optional[float],
-    actual_cost_usd: Optional[float],
-    request_meta,
-    response_meta,
-) -> None:
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO llm_usage (
-                    usage_id, ts, provider, model, task, input_tokens, output_tokens,
-                    estimated_cost_usd, actual_cost_usd, request_meta, response_meta
-                ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                )
-                """,
-                (
-                    usage_id,
-                    ts,
-                    provider,
-                    model,
-                    task,
-                    input_tokens,
-                    output_tokens,
-                    estimated_cost_usd,
-                    actual_cost_usd,
-                    request_meta,
-                    response_meta,
-                ),
-            )
-        conn.commit()
-
-
-def aggregate_llm_spend(period: str, provider: Optional[str] = None) -> List[dict]:
-    if period not in {"day", "month"}:
-        raise ValueError("period must be 'day' or 'month'")
-    with get_connection() as conn:
-        with conn.cursor(row_factory=dict_row) as cur:
-            query = """
-                SELECT date_trunc(%s, ts) AS bucket,
-                       COALESCE(SUM(COALESCE(actual_cost_usd, estimated_cost_usd)), 0) AS total_cost
-                FROM llm_usage
-            """
-            params = [period]
-            if provider:
-                query += " WHERE provider = %s"
-                params.append(provider)
-            query += " GROUP BY bucket ORDER BY bucket DESC"
-            cur.execute(query, params)
-            return cur.fetchall()
-
-
 def query_events(filters: dict) -> List[dict]:
     clauses = []
     params: List[object] = []
@@ -563,7 +527,9 @@ def get_event_by_id(event_id: UUID) -> Optional[dict]:
             return cur.fetchone()
 
 
-def list_events(filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+def list_events(
+    filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc"
+) -> List[dict]:
     clauses = []
     params: List[object] = []
     if "ticker" in filters:
@@ -580,7 +546,11 @@ def list_events(filters: dict, limit: int, cursor: Optional[tuple], order: str =
     cursor_clause = ""
     if cursor:
         op = "<" if order == "desc" else ">"
-        cursor_clause = f" AND (event_time, event_id) {op} (%s, %s)" if where_clause else f"WHERE (event_time, event_id) {op} (%s, %s)"
+        cursor_clause = (
+            f" AND (event_time, event_id) {op} (%s, %s)"
+            if where_clause
+            else f"WHERE (event_time, event_id) {op} (%s, %s)"
+        )
         params.extend(cursor)
         where_clause = where_clause or ""
 
@@ -606,7 +576,9 @@ def get_evidence_by_id(evidence_id: UUID) -> Optional[dict]:
             return cur.fetchone()
 
 
-def list_evidence(filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+def list_evidence(
+    filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc"
+) -> List[dict]:
     clauses = []
     params: List[object] = []
     if "url" in filters:
@@ -632,7 +604,11 @@ def list_evidence(filters: dict, limit: int, cursor: Optional[tuple], order: str
     cursor_clause = ""
     if cursor:
         op = "<" if order == "desc" else ">"
-        cursor_clause = f" AND (retrieved_at, evidence_id) {op} (%s, %s)" if where_clause else f"WHERE (retrieved_at, evidence_id) {op} (%s, %s)"
+        cursor_clause = (
+            f" AND (retrieved_at, evidence_id) {op} (%s, %s)"
+            if where_clause
+            else f"WHERE (retrieved_at, evidence_id) {op} (%s, %s)"
+        )
         params.extend(cursor)
 
     order_clause = "DESC" if order == "desc" else "ASC"
@@ -650,7 +626,9 @@ def list_evidence(filters: dict, limit: int, cursor: Optional[tuple], order: str
             return cur.fetchall()
 
 
-def list_evidence_for_event(event_id: UUID, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+def list_evidence_for_event(
+    event_id: UUID, limit: int, cursor: Optional[tuple], order: str = "desc"
+) -> List[dict]:
     params: List[object] = [event_id]
     cursor_clause = ""
     if cursor:
@@ -675,7 +653,9 @@ def list_evidence_for_event(event_id: UUID, limit: int, cursor: Optional[tuple],
             return cur.fetchall()
 
 
-def list_events_for_ticker(ticker: str, limit: int, cursor: Optional[tuple], order: str = "desc") -> List[dict]:
+def list_events_for_ticker(
+    ticker: str, limit: int, cursor: Optional[tuple], order: str = "desc"
+) -> List[dict]:
     params: List[object] = [ticker]
     cursor_clause = ""
     if cursor:
