@@ -12,7 +12,6 @@ from libs.db.repo import (
     insert_order_intent,
     insert_order_snapshots,
     insert_position_snapshots,
-    insert_llm_usage,
     insert_tca,
     upsert_event,
     upsert_evidence,
@@ -27,7 +26,6 @@ from libs.db.repo import (
     latest_account_snapshot,
     latest_positions_snapshot,
     link_event_evidence,
-    aggregate_llm_spend,
 )
 
 __all__ = [
@@ -38,7 +36,6 @@ __all__ = [
     "insert_order_snapshots",
     "insert_execution_fills",
     "insert_marketdata_meta",
-    "insert_llm_usage",
     "upsert_event",
     "upsert_evidence",
     "get_event_by_id",
@@ -49,7 +46,6 @@ __all__ = [
     "list_events_for_ticker",
     "query_events",
     "query_evidence_for_event",
-    "aggregate_llm_spend",
     "latest_account_snapshot",
     "latest_positions_snapshot",
     "insert_event",

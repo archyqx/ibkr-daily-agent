@@ -98,3 +98,10 @@ def test_repo_no_llm_usage_functions():
     content = Path("libs/db/repo.py").read_text(encoding="utf-8")
     assert "def insert_llm_usage(" not in content
     assert "def aggregate_llm_spend(" not in content
+
+
+def test_db_init_no_llm_usage_exports():
+    """libs/db/__init__.py 中不再导出 LLM usage 相关符号。"""
+    content = Path("libs/db/__init__.py").read_text(encoding="utf-8")
+    assert "insert_llm_usage" not in content
+    assert "aggregate_llm_spend" not in content
