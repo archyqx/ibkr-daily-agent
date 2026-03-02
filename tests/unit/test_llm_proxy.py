@@ -62,3 +62,24 @@ def test_llm_public_exports_are_simplified():
     assert "estimate_tokens" in llm.__all__
     assert "BudgetManager" not in llm.__all__
     assert "RateLimiter" not in llm.__all__
+
+
+def test_removed_llm_modules_are_not_importable():
+    """已删除的旧 LLM 模块不可导入。"""
+    import importlib
+
+    removed = [
+        "libs.llm.router",
+        "libs.llm.budget",
+        "libs.llm.rate_limit",
+        "libs.llm.registry",
+        "libs.llm.ledger",
+        "libs.llm.stubs",
+    ]
+
+    for name in removed:
+        try:
+            importlib.import_module(name)
+            assert False, f"{name} should be removed"
+        except ModuleNotFoundError:
+            pass
