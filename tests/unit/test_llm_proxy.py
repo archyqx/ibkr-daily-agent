@@ -105,3 +105,9 @@ def test_db_init_no_llm_usage_exports():
     content = Path("libs/db/__init__.py").read_text(encoding="utf-8")
     assert "insert_llm_usage" not in content
     assert "aggregate_llm_spend" not in content
+
+
+def test_legacy_llm_unit_tests_removed():
+    """旧版 LLM 单元测试文件已删除。"""
+    assert not Path("tests/unit/test_router_selection.py").exists()
+    assert not Path("tests/unit/test_budget_manager.py").exists()
