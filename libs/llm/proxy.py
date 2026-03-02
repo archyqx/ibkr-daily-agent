@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 
 from libs.llm.schemas import LLMRequest, LLMResponse
@@ -14,4 +15,17 @@ class CLIProxyClient:
         self.command = command
 
     def complete(self, req: LLMRequest) -> LLMResponse:
-        raise NotImplementedError
+        """将 LLMRequest 序列化为 JSON 传入 CLI stdin，解析 stdout 为 LLMResponse。"""
+        payload = req.model_dump(mode="json")
+        proc = subprocess.run(
+            self.command,
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"CLI proxy failed: {proc.stderr.strip()}")
+
+        data = json.loads(proc.stdout)
+        return LLMResponse.model_validate(data)
