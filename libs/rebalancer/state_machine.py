@@ -9,6 +9,7 @@ import yaml
 
 from libs.rebalancer.schemas import (
     DrawdownLevel,
+    FxConfig,
     InsuranceMode,
     RebalanceConfig,
     TrendState,
@@ -35,12 +36,22 @@ class RebalanceSection(TypedDict):
 class FxSection(TypedDict):
     usdcny_low: float
     usdcny_high: float
+    tranche_ratio: float
+    commission_rate: float
+    commission_fixed: float
+
+
+class SymbolsSection(TypedDict):
+    qqq_etf: str
+    spy_etf: str
+    cash_etf: str
 
 
 class StateMachineYaml(TypedDict):
     rebalance: RebalanceSection
     fx: FxSection
     weights: WeightsConfig
+    symbols: SymbolsSection
 
 
 @dataclass
@@ -50,15 +61,23 @@ class RebalanceStateMachine:
     config: RebalanceConfig
 
     @classmethod
-    def from_yaml(cls, path: str) -> RebalanceStateMachine:
+    def from_yaml(cls, path: str) -> "RebalanceStateMachine":
         """从 YAML 配置加载状态机。"""
         with open(path, "r", encoding="utf-8") as f:
             raw = cast(StateMachineYaml, yaml.safe_load(f))
 
+        fx_cfg = FxConfig(
+            usdcny_low=raw["fx"]["usdcny_low"],
+            usdcny_high=raw["fx"]["usdcny_high"],
+            tranche_ratio=raw["fx"].get("tranche_ratio", 0.25),
+            commission_rate=raw["fx"].get("commission_rate", 0.001),
+            commission_fixed=raw["fx"].get("commission_fixed", 2.0),
+        )
+
         cfg = RebalanceConfig(
             rebalance_threshold=raw["rebalance"]["threshold"],
-            fx_usdcny_low=raw["fx"]["usdcny_low"],
-            fx_usdcny_high=raw["fx"]["usdcny_high"],
+            fx=fx_cfg,
+            symbol_mapping=cast(dict[str, str], raw.get("symbols", {})),
             base_weights_on=raw["weights"]["risk_on"],
             base_weights_off=raw["weights"]["risk_off"],
             drawdown_overrides={
@@ -104,7 +123,7 @@ class RebalanceStateMachine:
     def get_target_weights(
         self, trend: TrendState, drawdown: DrawdownLevel, insurance: InsuranceMode
     ) -> dict[str, float]:
-        """先基于趋势选底仓，再用回撤档位覆盖，最后应用保险丝减仓。"""
+        """获取目标权重（逻辑名称）。"""
         base = dict(
             self.config.base_weights_on
             if trend == TrendState.ON
@@ -114,9 +133,18 @@ class RebalanceStateMachine:
             base = dict(self.config.drawdown_overrides[drawdown])
         if insurance == InsuranceMode.REDUCE:
             reduce_step = 0.05
-            base["QQQ"] = max(base.get("QQQ", 0.0) - reduce_step, 0.0)
-            base["SGOV"] = min(base.get("SGOV", 0.0) + reduce_step, 1.0)
+            qqq_key = "qqq_etf"
+            cash_key = "cash_etf"
+            base[qqq_key] = max(base.get(qqq_key, 0.0) - reduce_step, 0.0)
+            base[cash_key] = min(base.get(cash_key, 0.0) + reduce_step, 1.0)
         total = sum(base.values())
         if total <= 0:
             raise ValueError("目标权重之和必须为正数")
         return {k: v / total for k, v in base.items()}
+
+    def get_target_weights_resolved(
+        self, trend: TrendState, drawdown: DrawdownLevel, insurance: InsuranceMode
+    ) -> dict[str, float]:
+        """获取目标权重（实际交易代码）。"""
+        logical = self.get_target_weights(trend, drawdown, insurance)
+        return self.config.resolve_weights(logical)
