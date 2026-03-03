@@ -256,6 +256,38 @@ def insert_order_intent(intent: OrderIntent) -> None:
         conn.commit()
 
 
+def list_order_intents(
+    account_id: Optional[str] = None,
+    status: Optional[str] = None,
+    symbol: Optional[str] = None,
+    limit: int = 50,
+) -> List[dict]:
+    clauses = []
+    params: List[object] = []
+    if account_id is not None:
+        clauses.append("account_id = %s")
+        params.append(account_id)
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    if symbol is not None:
+        clauses.append("symbol = %s")
+        params.append(symbol)
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM order_intents
+                {where_clause}
+                ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
 def insert_fill(
     fill_id: UUID,
     intent_id: UUID,
