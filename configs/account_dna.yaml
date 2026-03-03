@@ -94,3 +94,52 @@ posttrade_audit:
     penalties:
       outside_rth: 5
       chased_breakout: 7
+
+# 账户类型配置
+account_types:
+  long_term:
+    enabled: true
+    name: "长线账户"
+    description: "持有周期 > 30天，趋势跟踪策略"
+    max_beta: 0.8
+    rebalance_frequency: "weekly"
+
+  short_term:
+    enabled: true
+    name: "短线账户"
+    description: "持有周期 ≤ 5天，事件驱动策略"
+    max_beta: 1.5
+    rebalance_frequency: "daily"
+
+# 自动操作配置
+auto_trading:
+  enabled: true
+  confirmation_required: false
+
+  toggles:
+    long_term_buy: true
+    long_term_sell: true
+    long_term_rebalance: true
+    short_term_buy: true
+    short_term_sell: true
+    short_term_rebalance: false
+
+  limits:
+    daily_trade_limit: 10
+    single_trade_max_usd: 50000
+    daily_volume_max_usd: 200000
+
+# 告警配置
+alerts:
+  email:
+    enabled: false
+    recipients: []
+
+  webhook:
+    enabled: false
+    url: ""
+
+  conditions:
+    large_trade_usd: 10000
+    daily_loss_pct: 2.0
+    risk_gate_rejected: true
