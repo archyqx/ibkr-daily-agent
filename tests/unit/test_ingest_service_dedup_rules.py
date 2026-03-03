@@ -8,11 +8,13 @@ from libs.schemas.ingest import RssFeedIn, RssItemIn
 def test_dedup_prefers_guid(monkeypatch):
     captured = {}
 
-    def fake_ingest_parsed(parsed, now_ts):
+    def fake_ingest_parsed(parsed, now_ts, repo=None):
         captured["dedup_key"] = parsed.event.dedup_key
         return IngestResult(events_inserted=1, evidence_inserted=1, evidence_linked=1)
 
-    monkeypatch.setattr("libs.data_services_domain.service.ingest_parsed", fake_ingest_parsed)
+    monkeypatch.setattr(
+        "libs.data_services_domain.service.ingest_parsed", fake_ingest_parsed
+    )
 
     feed = RssFeedIn(
         items=[
