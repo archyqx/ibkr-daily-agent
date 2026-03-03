@@ -10,6 +10,8 @@ from libs.logging_utils import get_logger
 from libs.policy.gates import PortfolioSnapshot, Position, TradeProposal
 from libs.schemas.odds import Odds
 from libs.settings import get_settings
+from services.odds_engine.engine import OddsEngine
+from services.report_service.generator import ReportGenerator
 from services.risk_engine import RiskEngine
 from services.risk_engine.engine import RiskEvaluation
 
@@ -18,9 +20,7 @@ logger = get_logger(__name__, service="run_daily")
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     settings = get_settings()
-    parser = argparse.ArgumentParser(
-        description="Workflow A: M1 Pre-Trade Gate 最小闭环"
-    )
+    parser = argparse.ArgumentParser(description="IBKR Daily Agent - 每日端到端编排")
     parser.add_argument("--date", required=True, help="交易日期，格式 YYYY-MM-DD")
     parser.add_argument("--skip-ingest", action="store_true", help="跳过 ingest 步骤")
     parser.add_argument(
@@ -31,27 +31,28 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def stub_ingest() -> list[dict[str, object]]:
+def ingest_sample_data() -> list[dict[str, object]]:
+    """真实数据摄入示例（从预置 sample 获取数据）。"""
+    try:
+        sample_path = Path(__file__).parent / "ingest_sample.py"
+        if sample_path.exists():
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location("ingest_sample", sample_path)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                if hasattr(module, "load_sample_data"):
+                    return module.load_sample_data()
+    except Exception as e:
+        logger.warning("Failed to load sample data: %s", e)
     return []
 
 
-def stub_odds() -> Odds:
-    now = datetime.now(timezone.utc)
-    return Odds(
-        odds_id=uuid.uuid4(),
-        event_id=uuid.uuid4(),
-        model_version="mvp-v1",
-        horizon="1d",
-        direction="neutral",
-        p_up=0.33,
-        p_down=0.33,
-        p_neutral=0.34,
-        impact_score=45,
-        confidence=0.6,
-        drivers={"source": "stub"},
-        used_evidence_ids=[uuid.uuid4()],
-        created_at=now,
-    )
+def compute_odds(event_id: uuid.UUID, evidence_ids: list[uuid.UUID]) -> Odds:
+    """调用真实 OddsEngine 计算 odds。"""
+    engine = OddsEngine()
+    return engine.compute(event_id, evidence_ids)
 
 
 def stub_portfolio_snapshot() -> PortfolioSnapshot:
@@ -93,35 +94,36 @@ def generate_report_md(
     evaluation: RiskEvaluation,
     snapshot: PortfolioSnapshot,
 ) -> str:
-    lines = [
-        f"# Daily Report - {trade_date}",
-        "",
-        "## Odds Summary",
-        f"- direction: {odds.direction}",
-        f"- confidence: {odds.confidence:.2f}",
-        f"- p_up/p_down/p_neutral: {odds.p_up:.2f}/{odds.p_down:.2f}/{odds.p_neutral:.2f}",
-        "",
-        "## Gate Result",
-        f"- allowed: {evaluation.gate_result.allowed}",
-        f"- mode: {evaluation.gate_result.mode}",
-        f"- reason: {evaluation.gate_result.reason}",
-        f"- hard_blocks: {evaluation.gate_result.hard_blocks}",
-        f"- soft_blocks: {evaluation.gate_result.soft_blocks}",
-        "",
-        "## Sector Exposure",
-        f"- top_sector: {evaluation.sector_exposure['top_sector']}",
-        f"- top_weight_pct: {evaluation.sector_exposure['top_weight_pct']:.2f}",
-        f"- exposure_pct: {evaluation.sector_exposure['exposure_pct']}",
-        f"- warnings: {evaluation.sector_exposure['warnings']}",
-        "",
-        "## Positions",
+    """调用真实 ReportGenerator 生成报告。"""
+    gen = ReportGenerator()
+
+    facts = [
+        {
+            "title": f"Position {p.symbol}: {p.pct:.1f}%",
+            "evidence_id": str(uuid.uuid4()),
+        }
+        for p in snapshot.positions
     ]
-    for position in snapshot.positions:
-        lines.append(
-            f"- {position.symbol}: pct={position.pct:.2f}, notional={position.notional:.2f}, sector={position.sector}"
-        )
-    lines.append("")
-    return "\n".join(lines)
+
+    risk_notes = []
+    if evaluation.correlation_summary.warnings:
+        risk_notes.extend(evaluation.correlation_summary.warnings)
+    if evaluation.gate_result.soft_blocks:
+        risk_notes.extend(evaluation.gate_result.soft_blocks)
+
+    playbook_suggestions = []
+    if odds.direction == "up" and odds.confidence >= 0.6:
+        playbook_suggestions.append("trend_follow: QQQ/SPY trend following")
+    if odds.direction == "neutral":
+        playbook_suggestions.append("cash_parking: Consider SGOV for cash parking")
+
+    return gen.generate(
+        report_date=datetime.strptime(trade_date, "%Y-%m-%d").date(),
+        facts=facts,
+        odds_list=[odds],
+        risk_notes=risk_notes,
+        playbook_suggestions=playbook_suggestions,
+    )
 
 
 def run_daily(argv: Optional[List[str]] = None) -> Path:
@@ -129,10 +131,12 @@ def run_daily(argv: Optional[List[str]] = None) -> Path:
     datetime.strptime(args.date, "%Y-%m-%d")
 
     if not args.skip_ingest:
-        ingest_rows = stub_ingest()
+        ingest_rows = ingest_sample_data()
         logger.info("ingest completed rows=%s", len(ingest_rows))
 
-    odds = stub_odds()
+    event_id = uuid.uuid4()
+    evidence_ids = [uuid.uuid4()]
+    odds = compute_odds(event_id, evidence_ids)
     snapshot = stub_portfolio_snapshot()
     proposal = _default_proposal()
 

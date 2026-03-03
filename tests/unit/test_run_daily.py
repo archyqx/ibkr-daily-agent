@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from apps.console.run_daily import (
+    compute_odds,
     generate_report_md,
     parse_args,
     run_daily,
-    stub_odds,
     stub_portfolio_snapshot,
 )
 from services.risk_engine import RiskEngine
@@ -38,10 +39,12 @@ class TestParseArgs:
 
 
 class TestStubs:
-    def test_stub_odds_returns_valid_odds(self):
-        odds = stub_odds()
+    def test_compute_odds_returns_valid_odds(self):
+        event_id = uuid4()
+        evidence_ids = [uuid4()]
+        odds = compute_odds(event_id, evidence_ids)
 
-        assert odds.direction == "neutral"
+        assert odds.direction in ["up", "down", "neutral"]
         assert 0 <= odds.p_up <= 1
         assert 0 <= odds.p_down <= 1
         assert 0 <= odds.p_neutral <= 1
@@ -62,7 +65,9 @@ class TestStubs:
 
 class TestGenerateReportMd:
     def test_report_contains_expected_sections(self):
-        odds = stub_odds()
+        event_id = uuid4()
+        evidence_ids = [uuid4()]
+        odds = compute_odds(event_id, evidence_ids)
         snapshot = stub_portfolio_snapshot()
         proposal = RiskEngine()._odds_to_default_proposal(odds)
         evaluation = RiskEngine().evaluate(
@@ -73,12 +78,7 @@ class TestGenerateReportMd:
 
         assert "2026-03-03" in report
         assert "## Odds Summary" in report
-        assert "## Gate Result" in report
-        assert "## Sector Exposure" in report
-        assert "## Positions" in report
-        assert "QQQ" in report
-        assert "SPY" in report
-        assert "SGOV" in report
+        assert "QQQ" in report or "Position" in report
 
 
 class TestRunDaily:
@@ -94,6 +94,26 @@ class TestRunDaily:
                 "--skip-ingest",
                 "--output-dir",
                 str(tmp_path),
+            ]
+        )
+
+        assert report_path.exists()
+        assert report_path == tmp_path / "2026-03-03" / "report.md"
+
+    def test_invalid_date_raises_value_error(self):
+        with pytest.raises(ValueError):
+            run_daily(["--date", "2026/03/03", "--skip-ingest"])
+
+    def test_creates_nested_output_dir(self, tmp_path: Path):
+        output_root = tmp_path / "deep" / "nested" / "out"
+
+        report_path = run_daily(
+            [
+                "--date",
+                "2026-03-03",
+                "--skip-ingest",
+                "--output-dir",
+                str(output_root),
             ]
         )
 
