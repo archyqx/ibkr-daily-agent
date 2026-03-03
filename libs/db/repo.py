@@ -208,6 +208,34 @@ def insert_gate_evaluation(
         conn.commit()
 
 
+def list_gate_evaluations(
+    symbol: Optional[str] = None,
+    allowed: Optional[bool] = None,
+    limit: int = 50,
+) -> List[dict]:
+    clauses = []
+    params: List[object] = []
+    if symbol is not None:
+        clauses.append("symbol = %s")
+        params.append(symbol)
+    if allowed is not None:
+        clauses.append("allowed = %s")
+        params.append(allowed)
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM gate_evaluations
+                {where_clause}
+                ORDER BY ts DESC
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
 def insert_order_intent(intent: OrderIntent) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
