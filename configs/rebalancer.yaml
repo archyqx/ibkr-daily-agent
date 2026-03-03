@@ -1,0 +1,19 @@
+weights:
+  risk_on: { QQQ: 0.65, SPY: 0.25, SGOV: 0.10 }
+  risk_off: { QQQ: 0.45, SPY: 0.25, SGOV: 0.30 }
+  drawdown:
+    d15: { QQQ: 0.70, SPY: 0.20, SGOV: 0.10 }
+    d25: { QQQ: 0.75, SPY: 0.15, SGOV: 0.10 }
+    d35: { QQQ: 0.80, SPY: 0.10, SGOV: 0.10 }
+    d45: { QQQ: 0.70, SPY: 0.20, SGOV: 0.10 }
+rebalance:
+  threshold: 0.08
+drawdown:
+  levels: [15, 25, 35, 45]
+insurance:
+  trigger_drawdown: 0.50
+  weekly_reduce_qqq: 0.05
+fx:
+  usdcny_low: 6.9
+  usdcny_high: 7.4
+  tranche_ratio: 0.25
