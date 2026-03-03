@@ -7,7 +7,7 @@ def test_calculate_target_shares_round_down():
     """目标股数向下取整。"""
     nav = 100_000
     weights = {"QQQ": 0.6, "SPY": 0.3, "SGOV": 0.1}
-    prices = {"QQQ": 400, "SPY": 500, "SGOV": 100}
+    prices = {"QQQ": 400.0, "SPY": 500.0, "SGOV": 100.0}
     shares = calculate_target_shares(nav, weights, prices)
     assert shares == {"QQQ": 150, "SPY": 60, "SGOV": 100}
 

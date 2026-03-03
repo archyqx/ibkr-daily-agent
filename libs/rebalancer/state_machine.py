@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TypedDict, cast
 
 import yaml
 
@@ -12,6 +13,34 @@ from libs.rebalancer.schemas import (
     RebalanceConfig,
     TrendState,
 )
+
+
+class DrawdownWeights(TypedDict):
+    d15: dict[str, float]
+    d25: dict[str, float]
+    d35: dict[str, float]
+    d45: dict[str, float]
+
+
+class WeightsConfig(TypedDict):
+    risk_on: dict[str, float]
+    risk_off: dict[str, float]
+    drawdown: DrawdownWeights
+
+
+class RebalanceSection(TypedDict):
+    threshold: float
+
+
+class FxSection(TypedDict):
+    usdcny_low: float
+    usdcny_high: float
+
+
+class StateMachineYaml(TypedDict):
+    rebalance: RebalanceSection
+    fx: FxSection
+    weights: WeightsConfig
 
 
 @dataclass
@@ -24,7 +53,8 @@ class RebalanceStateMachine:
     def from_yaml(cls, path: str) -> RebalanceStateMachine:
         """从 YAML 配置加载状态机。"""
         with open(path, "r", encoding="utf-8") as f:
-            raw = yaml.safe_load(f)
+            raw = cast(StateMachineYaml, yaml.safe_load(f))
+
         cfg = RebalanceConfig(
             rebalance_threshold=raw["rebalance"]["threshold"],
             fx_usdcny_low=raw["fx"]["usdcny_low"],

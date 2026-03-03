@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Dict, Set
 
 from pydantic import BaseModel, Field
 
@@ -31,13 +30,13 @@ class RebalanceConfig(BaseModel):
     rebalance_threshold: float = 0.08
     fx_usdcny_low: float = 6.9
     fx_usdcny_high: float = 7.4
-    base_weights_on: Dict[str, float] = Field(
+    base_weights_on: dict[str, float] = Field(
         default_factory=lambda: {"QQQ": 0.65, "SPY": 0.25, "SGOV": 0.10}
     )
-    base_weights_off: Dict[str, float] = Field(
+    base_weights_off: dict[str, float] = Field(
         default_factory=lambda: {"QQQ": 0.45, "SPY": 0.25, "SGOV": 0.30}
     )
-    drawdown_overrides: Dict[DrawdownLevel, Dict[str, float]] = Field(
+    drawdown_overrides: dict[DrawdownLevel, dict[str, float]] = Field(
         default_factory=dict
     )
 
@@ -47,5 +46,5 @@ class RebalanceState(BaseModel):
     drawdown: DrawdownLevel = DrawdownLevel.NONE
     insurance: InsuranceMode = InsuranceMode.NORMAL
     spy_peak: float | None = None
-    triggered_drawdown_levels: Set[DrawdownLevel] = Field(default_factory=set)
+    triggered_drawdown_levels: set[DrawdownLevel] = Field(default_factory=set)
     updated_at: datetime | None = None
