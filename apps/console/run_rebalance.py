@@ -11,11 +11,11 @@ import argparse
 def build_parser() -> argparse.ArgumentParser:
     """构建参数解析器。"""
     parser = argparse.ArgumentParser(description="周频调仓入口")
-    parser.add_argument("--account-id", default="paper-001", help="IBKR 账户 ID")
-    parser.add_argument(
+    _ = parser.add_argument("--account-id", default="paper-001", help="IBKR 账户 ID")
+    _ = parser.add_argument(
         "--config", default="configs/rebalancer.yaml", help="策略配置路径"
     )
-    parser.add_argument("--dry-run", action="store_true", help="仅生成订单不执行")
+    _ = parser.add_argument("--dry-run", action="store_true", help="仅生成订单不执行")
     return parser
 
 
