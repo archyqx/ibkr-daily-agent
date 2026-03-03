@@ -11,6 +11,7 @@ from libs.policy.gates import PortfolioSnapshot, Position, TradeProposal
 from libs.schemas.odds import Odds
 from libs.settings import get_settings
 from services.risk_engine import RiskEngine
+from services.risk_engine.engine import RiskEvaluation
 
 logger = get_logger(__name__, service="run_daily")
 
@@ -30,7 +31,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def stub_ingest() -> list[dict]:
+def stub_ingest() -> list[dict[str, object]]:
     return []
 
 
@@ -89,7 +90,7 @@ def _default_proposal() -> TradeProposal:
 def generate_report_md(
     trade_date: str,
     odds: Odds,
-    evaluation,
+    evaluation: RiskEvaluation,
     snapshot: PortfolioSnapshot,
 ) -> str:
     lines = [

@@ -212,7 +212,7 @@ def list_gate_evaluations(
     symbol: Optional[str] = None,
     allowed: Optional[bool] = None,
     limit: int = 50,
-) -> List[dict]:
+) -> List[dict[str, object]]:
     clauses = []
     params: List[object] = []
     if symbol is not None:
@@ -261,7 +261,7 @@ def list_order_intents(
     status: Optional[str] = None,
     symbol: Optional[str] = None,
     limit: int = 50,
-) -> List[dict]:
+) -> List[dict[str, object]]:
     clauses = []
     params: List[object] = []
     if account_id is not None:
@@ -527,7 +527,7 @@ def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
             return [PositionSnapshot.model_validate(r) for r in rows] if rows else []
 
 
-def query_events(filters: dict) -> List[dict]:
+def query_events(filters: dict[str, object]) -> List[dict[str, object]]:
     clauses = []
     params: List[object] = []
     if "dedup_key" in filters:
@@ -564,7 +564,7 @@ def query_events(filters: dict) -> List[dict]:
             return cur.fetchall()
 
 
-def query_evidence_for_event(event_id: UUID) -> List[dict]:
+def query_evidence_for_event(event_id: UUID) -> List[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -580,7 +580,7 @@ def query_evidence_for_event(event_id: UUID) -> List[dict]:
             return cur.fetchall()
 
 
-def get_event_by_id(event_id: UUID) -> Optional[dict]:
+def get_event_by_id(event_id: UUID) -> Optional[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT * FROM events WHERE event_id = %s", (event_id,))
@@ -588,8 +588,11 @@ def get_event_by_id(event_id: UUID) -> Optional[dict]:
 
 
 def list_events(
-    filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc"
-) -> List[dict]:
+    filters: dict[str, object],
+    limit: int,
+    cursor: Optional[tuple[object, object]],
+    order: str = "desc",
+) -> List[dict[str, object]]:
     clauses = []
     params: List[object] = []
     if "ticker" in filters:
@@ -629,7 +632,7 @@ def list_events(
             return cur.fetchall()
 
 
-def get_evidence_by_id(evidence_id: UUID) -> Optional[dict]:
+def get_evidence_by_id(evidence_id: UUID) -> Optional[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT * FROM evidence WHERE evidence_id = %s", (evidence_id,))
@@ -637,8 +640,11 @@ def get_evidence_by_id(evidence_id: UUID) -> Optional[dict]:
 
 
 def list_evidence(
-    filters: dict, limit: int, cursor: Optional[tuple], order: str = "desc"
-) -> List[dict]:
+    filters: dict[str, object],
+    limit: int,
+    cursor: Optional[tuple[object, object]],
+    order: str = "desc",
+) -> List[dict[str, object]]:
     clauses = []
     params: List[object] = []
     if "url" in filters:
@@ -687,8 +693,11 @@ def list_evidence(
 
 
 def list_evidence_for_event(
-    event_id: UUID, limit: int, cursor: Optional[tuple], order: str = "desc"
-) -> List[dict]:
+    event_id: UUID,
+    limit: int,
+    cursor: Optional[tuple[object, object]],
+    order: str = "desc",
+) -> List[dict[str, object]]:
     params: List[object] = [event_id]
     cursor_clause = ""
     if cursor:
@@ -714,8 +723,11 @@ def list_evidence_for_event(
 
 
 def list_events_for_ticker(
-    ticker: str, limit: int, cursor: Optional[tuple], order: str = "desc"
-) -> List[dict]:
+    ticker: str,
+    limit: int,
+    cursor: Optional[tuple[object, object]],
+    order: str = "desc",
+) -> List[dict[str, object]]:
     params: List[object] = [ticker]
     cursor_clause = ""
     if cursor:

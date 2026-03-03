@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from libs.policy.gates import (
     GateResult,
@@ -41,14 +41,14 @@ class CorrelationSummary:
 @dataclass
 class RiskEvaluation:
     gate_result: GateResult
-    sector_exposure: dict
+    sector_exposure: dict[str, Any]
     correlation_summary: CorrelationSummary
     proposal: TradeProposal
 
 
 def compute_sector_exposure(
     positions: List[Position], sector_map: Optional[Dict[str, str]] = None
-) -> dict:
+) -> dict[str, Any]:
     if not positions:
         return {
             "exposure_pct": {},
@@ -64,9 +64,7 @@ def compute_sector_exposure(
     if total_pct > 0:
         for position in positions:
             sector = (
-                position.sector
-                or merged_sector_map.get(position.symbol)
-                or "Unknown"
+                position.sector or merged_sector_map.get(position.symbol) or "Unknown"
             )
             raw_exposure[sector] = raw_exposure.get(sector, 0.0) + max(
                 float(position.pct), 0.0
@@ -76,7 +74,9 @@ def compute_sector_exposure(
             for sector, weight in raw_exposure.items()
         }
     else:
-        total_notional = sum(max(float(position.notional), 0.0) for position in positions)
+        total_notional = sum(
+            max(float(position.notional), 0.0) for position in positions
+        )
         if total_notional <= 0:
             return {
                 "exposure_pct": {},
@@ -86,9 +86,7 @@ def compute_sector_exposure(
             }
         for position in positions:
             sector = (
-                position.sector
-                or merged_sector_map.get(position.symbol)
-                or "Unknown"
+                position.sector or merged_sector_map.get(position.symbol) or "Unknown"
             )
             raw_exposure[sector] = raw_exposure.get(sector, 0.0) + max(
                 float(position.notional), 0.0
@@ -162,7 +160,7 @@ class RiskEngine:
         )
 
     def _build_correlation_summary(
-        self, snapshot: PortfolioSnapshot, sector_exposure: dict
+        self, snapshot: PortfolioSnapshot, sector_exposure: dict[str, Any]
     ) -> CorrelationSummary:
         warnings: List[str] = []
         top_weight = float(sector_exposure.get("top_weight_pct", 0.0))
