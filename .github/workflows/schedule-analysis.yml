@@ -1,0 +1,57 @@
+name: Schedule Analysis
+
+on:
+  schedule:
+    # GitHub Actions 的 cron 使用 UTC；09:00 为 UTC 早上九点。
+    - cron: "0 9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "可选，指定运行日期（YYYY-MM-DD）"
+        required: false
+        type: string
+
+jobs:
+  run-daily-analysis:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.11"
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: 安装依赖
+        run: uv sync
+
+      - name: 运行定期分析
+        env:
+          RUN_DATE: ${{ github.event.inputs.date || '' }}
+        run: |
+          if [ -n "$RUN_DATE" ]; then
+            python -m apps.console.run_daily --date "$RUN_DATE"
+          else
+            python -m apps.console.run_daily --date "$(date +%F)"
+          fi
+
+      - name: 归档报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-report-${{ github.run_id }}
+          path: out/
+          if-no-files-found: warn
+
+      - name: 可选邮件通知
+        if: ${{ secrets.ANALYSIS_NOTIFY_WEBHOOK_URL != '' }}
+        env:
+          ANALYSIS_NOTIFY_WEBHOOK_URL: ${{ secrets.ANALYSIS_NOTIFY_WEBHOOK_URL }}
+        run: |
+          curl -sS -X POST "$ANALYSIS_NOTIFY_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\":\"daily analysis finished: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"

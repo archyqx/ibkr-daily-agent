@@ -1,0 +1,69 @@
+name: Deploy Dashboard
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}/dashboard
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dashboard-production
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 提取镜像元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: 构建并推送 Docker 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: 部署到指定环境
+        env:
+          # 通过仓库 Secrets 注入 OAuth 凭据，避免明文出现在仓库中。
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          DASHBOARD_OAUTH_CLIENT_ID: ${{ secrets.DASHBOARD_OAUTH_CLIENT_ID }}
+          DASHBOARD_OAUTH_CLIENT_SECRET: ${{ secrets.DASHBOARD_OAUTH_CLIENT_SECRET }}
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DASHBOARD_DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DASHBOARD_OAUTH_CLIENT_ID" ] || [ -z "$DASHBOARD_OAUTH_CLIENT_SECRET" ]; then
+            echo "缺少 OAuth Secrets：DASHBOARD_OAUTH_CLIENT_ID / DASHBOARD_OAUTH_CLIENT_SECRET"
+            exit 1
+          fi
+
+          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then
+            echo "未配置 DASHBOARD_DEPLOY_WEBHOOK_URL，跳过外部部署触发。"
+            exit 0
+          fi
+
+          curl -sS -X POST "$DEPLOY_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -d "{\"image\":\"$IMAGE_REF\",\"oauth_client_id\":\"$DASHBOARD_OAUTH_CLIENT_ID\",\"oauth_client_secret\":\"$DASHBOARD_OAUTH_CLIENT_SECRET\"}"
