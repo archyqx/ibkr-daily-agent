@@ -20,17 +20,42 @@ st.set_page_config(
 # 页面标题和系统状态
 st.title("📈 IBKR Daily Agent Dashboard")
 
+# 真实的系统状态检查
+from libs.monitoring.health_check import (
+    get_system_health,
+    format_health_for_display,
+)
+
+
+# 缓存健康检查结果（30秒）
+@st.cache_data(ttl=30)
+def get_cached_health():
+    return get_system_health()
+
+
+health = get_cached_health()
+health_display = format_health_for_display(health)
+
 # 系统状态指示器
 col_status1, col_status2, col_status3, col_refresh = st.columns([1, 1, 1, 0.5])
 with col_status1:
-    st.markdown("🟢 IBKR 已连接")
+    st.markdown(health_display.get("IBKR Gateway", "⚪ IBKR"))
 with col_status2:
-    st.markdown("🟢 OpenBB 正常")
+    st.markdown(health_display.get("OpenBB Platform", "⚪ OpenBB"))
 with col_status3:
-    st.markdown("🟢 TradingAgents 就绪")
+    st.markdown(health_display.get("TradingAgents", "⚪ TradingAgents"))
 with col_refresh:
     if st.button("🔄 刷新", use_container_width=True):
+        st.cache_data.clear()
         st.rerun()
+
+# 如果系统不健康，显示警告
+if health.overall != "healthy":
+    unhealthy_components = [c for c in health.components if c.status == "unhealthy"]
+    if unhealthy_components:
+        with st.expander("⚠️ 系统状态警告", expanded=True):
+            for comp in unhealthy_components:
+                st.warning(f"{comp.name}: {comp.message}")
 
 st.markdown("---")
 
