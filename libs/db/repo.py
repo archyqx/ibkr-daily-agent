@@ -748,3 +748,113 @@ def list_events_for_ticker(
                 params + [limit],
             )
             return cur.fetchall()
+
+
+def upsert_auto_invest_plan(plan: dict[str, object]) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO auto_invest_plans (
+                    plan_id, name, symbol, amount_usd, frequency, start_date, end_date,
+                    status, created_at, updated_at, max_executions, executed_count, total_invested
+                ) VALUES (
+                    %(plan_id)s, %(name)s, %(symbol)s, %(amount_usd)s, %(frequency)s,
+                    %(start_date)s, %(end_date)s, %(status)s, %(created_at)s, %(updated_at)s,
+                    %(max_executions)s, %(executed_count)s, %(total_invested)s
+                )
+                ON CONFLICT (plan_id) DO UPDATE SET
+                    name = EXCLUDED.name,
+                    symbol = EXCLUDED.symbol,
+                    amount_usd = EXCLUDED.amount_usd,
+                    frequency = EXCLUDED.frequency,
+                    start_date = EXCLUDED.start_date,
+                    end_date = EXCLUDED.end_date,
+                    status = EXCLUDED.status,
+                    updated_at = EXCLUDED.updated_at,
+                    max_executions = EXCLUDED.max_executions,
+                    executed_count = EXCLUDED.executed_count,
+                    total_invested = EXCLUDED.total_invested
+                """,
+                plan,
+            )
+        conn.commit()
+
+
+def list_auto_invest_plans(
+    status: Optional[str] = None,
+    symbol: Optional[str] = None,
+    limit: int = 500,
+) -> List[dict[str, object]]:
+    clauses = []
+    params: List[object] = []
+    if status is not None:
+        clauses.append("status = %s")
+        params.append(status)
+    if symbol is not None:
+        clauses.append("symbol = %s")
+        params.append(symbol)
+    where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT * FROM auto_invest_plans
+                {where_clause}
+                ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                params + [limit],
+            )
+            return cur.fetchall()
+
+
+def insert_auto_invest_execution(execution: dict[str, object]) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO auto_invest_executions (
+                    execution_id, plan_id, symbol, target_amount, executed_shares,
+                    executed_price, executed_amount, executed_at, status, error_message
+                ) VALUES (
+                    %(execution_id)s, %(plan_id)s, %(symbol)s, %(target_amount)s,
+                    %(executed_shares)s, %(executed_price)s, %(executed_amount)s,
+                    %(executed_at)s, %(status)s, %(error_message)s
+                )
+                """,
+                execution,
+            )
+        conn.commit()
+
+
+def insert_alert_event(event: dict[str, object]) -> None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO alert_events (
+                    alert_id, level, title, message,
+                    channel_in_app, channel_email, channel_webhook, created_at
+                ) VALUES (
+                    %(alert_id)s, %(level)s, %(title)s, %(message)s,
+                    %(channel_in_app)s, %(channel_email)s, %(channel_webhook)s, %(created_at)s
+                )
+                """,
+                event,
+            )
+        conn.commit()
+
+
+def list_alert_events(limit: int = 200) -> List[dict[str, object]]:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT * FROM alert_events
+                ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                (limit,),
+            )
+            return cur.fetchall()
