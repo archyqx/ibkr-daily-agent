@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
+from uuid import uuid4
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -292,3 +293,69 @@ def run_auto_invest() -> None:
             error_message=str(e),
         )
         logger.error(f"Auto invest failed: {e}")
+
+
+def run_post_trade_scan() -> None:
+    """执行交易后扫描（合规复检）。"""
+    from libs.db import repo as db_repo
+    from libs.execution.dna_compliance import get_dna_compliance_service
+    from libs.schemas import PostTradeAudit
+
+    task_store = RedisTaskStore()
+    task = task_store.create_task(
+        task_type="post_trade_scan",
+        triggered_by="scheduler",
+    )
+
+    try:
+        # 获取最近的成交记录（过去 24 小时）
+        # TODO: 实现 get_recent_fills()
+        fills = []  # 占位，待 DB repo 实现
+
+        service = get_dna_compliance_service()
+        audits = []
+
+        for fill in fills:
+            # 对每笔成交进行合规复检
+            audit = PostTradeAudit(
+                audit_id=uuid4(),
+                order_id=fill.order_id,
+                symbol=fill.symbol,
+                side=fill.side,
+                quantity=fill.quantity,
+                price=fill.price,
+                executed_at=fill.executed_at,
+                # 复检项目
+                gross_exposure_ok=True,  # TODO: 实际计算
+                net_exposure_ok=True,
+                position_limit_ok=True,
+                earnings_window_ok=True,
+                # 异常检测
+                is_anomaly=False,
+                anomaly_reasons=[],
+                # 纪律评分
+                discipline_score=1.0,
+                scanned_at=datetime.now(timezone.utc),
+            )
+            audits.append(audit)
+
+        # TODO: 批量入库
+        # for audit in audits:
+        #     db_repo.insert_trade_audit(audit)
+
+        task_store.update_task(
+            task_id=task.task_id,
+            status="completed",
+            progress_pct=100.0,
+            result_summary={"scanned_fills": len(fills)},
+        )
+
+        logger.info(f"Post-trade scan completed: {len(fills)} fills")
+
+    except Exception as e:
+        task_store.update_task(
+            task_id=task.task_id,
+            status="failed",
+            error_message=str(e),
+        )
+        logger.error(f"Post-trade scan failed: {e}")

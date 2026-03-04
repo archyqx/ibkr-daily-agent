@@ -178,6 +178,29 @@ class DNAComplianceService:
         else:
             recommendation = "allow"
 
+        # Gate 结果持久化
+        try:
+            gate_evaluation = GateEvaluation(
+                gate_id=uuid4(),
+                policy_version="v0.1.1",
+                account_id=account_id,
+                symbol=symbol,
+                side=literal_side,
+                quantity=quantity,
+                notional=notional,
+                passed=passed,
+                hard_blocks=all_hard_blocks,
+                soft_blocks=all_soft_blocks,
+                triggered_at=datetime.now(timezone.utc),
+            )
+            db_repo.insert_gate_evaluation(gate_evaluation)
+        except Exception as e:
+            # 持久化失败不阻断交易，仅记录错误
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Gate 评估入库失败：{e}")
+
         return ComplianceCheckResult(
             order_id=order_id,
             symbol=symbol,

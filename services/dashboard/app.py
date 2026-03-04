@@ -17,6 +17,32 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# 加载账户模式配置
+from libs.settings import get_settings
+
+settings = get_settings()
+is_live = settings.ibkr_mode == "live"
+
+# LIVE 模式全局警示横幅
+if is_live:
+    st.error(
+        """
+    ### ⚠️  LIVE TRADING MODE - 实盘交易模式
+    
+    **当前连接到 IBKR 实盘账户，所有订单将真实执行！**
+    
+    请确认：
+    - ✅ 已充分了解交易风险
+    - ✅ 已设置合理的风险限额
+    - ✅ 已启用二次确认
+    
+    **账户 ID**: {account_id}
+    
+    **模式**: 🔴 LIVE
+    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown"))
+    )
+    st.markdown("---")
+
 # 页面标题和系统状态
 st.title("📈 IBKR Daily Agent Dashboard")
 
