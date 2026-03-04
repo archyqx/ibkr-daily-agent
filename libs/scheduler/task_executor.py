@@ -260,7 +260,7 @@ def run_rebalance_check() -> None:
 
 def run_auto_invest() -> None:
     """执行自动定投任务。"""
-    from libs.rebalancer.auto_invest import AutoInvestEngine
+    from libs.rebalancer.auto_invest_engine import AutoInvestEngine, ExecutionConfig
 
     task_store = RedisTaskStore()
     task = task_store.create_task(
@@ -269,22 +269,49 @@ def run_auto_invest() -> None:
     )
 
     try:
-        engine = AutoInvestEngine()
+        # 初始化执行引擎（生产配置）
+        config = ExecutionConfig(
+            retry_attempts=3,
+            retry_delay_seconds=5.0,
+            dry_run=False,  # 生产环境关闭干跑
+        )
+        engine = AutoInvestEngine(config=config, use_db=True)
+
+        # 获取待执行计划
         pending = engine.get_pending_executions()
 
         executed = []
+        failed = []
+
         for plan, date in pending:
-            # TODO: 实际执行定投
-            executed.append(plan.symbol)
+            result = engine.execute_plan(plan)
+            if result.success:
+                executed.append(plan.symbol)
+            else:
+                failed.append(
+                    {
+                        "symbol": plan.symbol,
+                        "error": result.error_message,
+                    }
+                )
 
         task_store.update_task(
             task_id=task.task_id,
             status="completed",
             progress_pct=100.0,
-            result_summary={"executed_plans": executed},
+            result_summary={
+                "executed_plans": executed,
+                "failed_plans": failed,
+                "total": len(pending),
+                "success_count": len(executed),
+                "failed_count": len(failed),
+            },
         )
 
-        logger.info(f"Auto invest completed for {len(executed)} plans")
+        logger.info(
+            f"Auto invest completed: {len(executed)}/{len(pending)} success, "
+            f"{len(failed)} failed"
+        )
 
     except Exception as e:
         task_store.update_task(
@@ -292,7 +319,7 @@ def run_auto_invest() -> None:
             status="failed",
             error_message=str(e),
         )
-        logger.error(f"Auto invest failed: {e}")
+        logger.exception(f"Auto invest failed: {e}")
 
 
 def run_post_trade_scan() -> None:
