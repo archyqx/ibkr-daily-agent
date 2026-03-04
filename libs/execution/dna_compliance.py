@@ -18,6 +18,7 @@ from libs.policy.gates import (
     run_pretrade_gate,
 )
 from libs.policy.schemas import Policy
+from libs.schemas.gate_audit import GateEvaluation
 
 
 @dataclass
@@ -182,7 +183,7 @@ class DNAComplianceService:
         try:
             gate_evaluation = GateEvaluation(
                 gate_id=uuid4(),
-                policy_version="v0.1.1",
+                policy_version="v0.1.3",
                 account_id=account_id,
                 symbol=symbol,
                 side=literal_side,
@@ -191,9 +192,10 @@ class DNAComplianceService:
                 passed=passed,
                 hard_blocks=all_hard_blocks,
                 soft_blocks=all_soft_blocks,
+                mode=snapshot.mode,
                 triggered_at=datetime.now(timezone.utc),
             )
-            db_repo.insert_gate_evaluation(gate_evaluation)
+            db_repo.insert_gate_evaluation(gate_evaluation.model_dump(mode="json"))
         except Exception as e:
             # 持久化失败不阻断交易，仅记录错误
             import logging

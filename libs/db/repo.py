@@ -847,6 +847,71 @@ def insert_alert_event(event: dict[str, object]) -> None:
 
 
 def list_alert_events(limit: int = 200) -> List[dict[str, object]]:
+
+
+def insert_gate_evaluation(gate: dict[str, object]) -> None:
+    """插入 Gate 评估记录。"""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO gate_evaluations (
+                    gate_id, policy_version, account_id, symbol, side,
+                    quantity, notional, passed, hard_blocks, soft_blocks,
+                    mode, triggered_at
+                ) VALUES (
+                    %(gate_id)s, %(policy_version)s, %(account_id)s, %(symbol)s,
+                    %(side)s, %(quantity)s, %(notional)s, %(passed)s,
+                    %(hard_blocks)s, %(soft_blocks)s, %(mode)s, %(triggered_at)s
+                )
+                """,
+                gate,
+            )
+        conn.commit()
+
+
+def insert_trade_audit(audit: dict[str, object]) -> None:
+    """插入 Post-Trade 审计记录。"""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO trade_audits (
+                    audit_id, order_id, symbol, side, quantity, price,
+                    executed_at, gross_exposure_ok, net_exposure_ok,
+                    position_limit_ok, earnings_window_ok, is_anomaly,
+                    anomaly_reasons, discipline_score, emotion_tag,
+                    rule_violations, scanned_at
+                ) VALUES (
+                    %(audit_id)s, %(order_id)s, %(symbol)s, %(side)s,
+                    %(quantity)s, %(price)s, %(executed_at)s,
+                    %(gross_exposure_ok)s, %(net_exposure_ok)s,
+                    %(position_limit_ok)s, %(earnings_window_ok)s,
+                    %(is_anomaly)s, %(anomaly_reasons)s, %(discipline_score)s,
+                    %(emotion_tag)s, %(rule_violations)s, %(scanned_at)s
+                )
+                """,
+                audit,
+            )
+        conn.commit()
+
+
+def get_recent_fills(hours: int = 24) -> List[dict[str, object]]:
+    """获取最近 N 小时的成交记录。"""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM execution_fills
+                WHERE executed_at >= NOW() - INTERVAL '%s hours'
+                ORDER BY executed_at DESC
+                """,
+                (hours,),
+            )
+            return cur.fetchall()
+
+
+def list_alert_events(limit: int = 200) -> List[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(

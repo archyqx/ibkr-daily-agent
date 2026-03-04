@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -299,7 +299,7 @@ def run_post_trade_scan() -> None:
     """执行交易后扫描（合规复检）。"""
     from libs.db import repo as db_repo
     from libs.execution.dna_compliance import get_dna_compliance_service
-    from libs.schemas import PostTradeAudit
+    from libs.schemas.gate_audit import PostTradeAudit
 
     task_store = RedisTaskStore()
     task = task_store.create_task(
@@ -309,8 +309,7 @@ def run_post_trade_scan() -> None:
 
     try:
         # 获取最近的成交记录（过去 24 小时）
-        # TODO: 实现 get_recent_fills()
-        fills = []  # 占位，待 DB repo 实现
+        fills = db_repo.get_recent_fills(hours=24)
 
         service = get_dna_compliance_service()
         audits = []
@@ -319,12 +318,14 @@ def run_post_trade_scan() -> None:
             # 对每笔成交进行合规复检
             audit = PostTradeAudit(
                 audit_id=uuid4(),
-                order_id=fill.order_id,
-                symbol=fill.symbol,
-                side=fill.side,
-                quantity=fill.quantity,
-                price=fill.price,
-                executed_at=fill.executed_at,
+                order_id=fill["order_id"]
+                if isinstance(fill["order_id"], UUID)
+                else UUID(fill["order_id"]),
+                symbol=fill["symbol"],
+                side=fill["side"],
+                quantity=fill["quantity"],
+                price=fill["price"],
+                executed_at=fill["executed_at"],
                 # 复检项目
                 gross_exposure_ok=True,  # TODO: 实际计算
                 net_exposure_ok=True,
@@ -339,9 +340,9 @@ def run_post_trade_scan() -> None:
             )
             audits.append(audit)
 
-        # TODO: 批量入库
-        # for audit in audits:
-        #     db_repo.insert_trade_audit(audit)
+        # 批量入库
+        for audit in audits:
+            db_repo.insert_trade_audit(audit.model_dump(mode="json"))
 
         task_store.update_task(
             task_id=task.task_id,
