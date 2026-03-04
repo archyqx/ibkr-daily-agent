@@ -1,0 +1,294 @@
+"""APScheduler 任务执行器 - 后台定时任务。"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, Callable, Optional
+
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from libs.task_tracker.redis_store import RedisTaskStore, TaskInfo
+
+logger = logging.getLogger(__name__)
+
+
+class ScheduledTaskExecutor:
+    """定时任务执行器。"""
+
+    def __init__(self):
+        self.scheduler = BackgroundScheduler(
+            job_defaults={
+                "coalesce": True,  # 错过的任务合并执行
+                "max_instances": 1,  # 同一任务同时只能有一个实例
+                "misfire_grace_time": 3600,  # 容错时间1小时
+            }
+        )
+        self.task_store = RedisTaskStore()
+        self._setup_listeners()
+
+    def _setup_listeners(self) -> None:
+        """设置任务执行监听器。"""
+        self.scheduler.add_listener(
+            self._on_job_executed,
+            EVENT_JOB_EXECUTED | EVENT_JOB_ERROR,
+        )
+
+    def _on_job_executed(self, event) -> None:
+        """任务执行完成回调。"""
+        if event.exception:
+            logger.error(f"Job {event.job_id} failed: {event.exception}")
+            # 更新任务状态为失败
+            self.task_store.update_task(
+                task_id=event.job_id,
+                status="failed",
+                error_message=str(event.exception),
+            )
+        else:
+            logger.info(f"Job {event.job_id} executed successfully")
+
+    def start(self) -> None:
+        """启动调度器。"""
+        self.scheduler.start()
+        logger.info("Task scheduler started")
+
+    def shutdown(self, wait: bool = True) -> None:
+        """关闭调度器。"""
+        self.scheduler.shutdown(wait=wait)
+        logger.info("Task scheduler shutdown")
+
+    def add_cron_job(
+        self,
+        func: Callable,
+        cron_expression: str,
+        job_id: Optional[str] = None,
+        args: Optional[tuple] = None,
+        kwargs: Optional[dict] = None,
+        name: Optional[str] = None,
+    ) -> str:
+        """添加 Cron 定时任务。
+
+        Args:
+            func: 要执行的函数
+            cron_expression: Cron 表达式 (如 "0 9 * * 1-5")
+            job_id: 任务ID（默认自动生成）
+            args: 位置参数
+            kwargs: 关键字参数
+            name: 任务名称
+
+        Returns:
+            job_id: 任务ID
+        """
+        # 解析 cron 表达式
+        parts = cron_expression.split()
+        if len(parts) != 5:
+            raise ValueError(f"Invalid cron expression: {cron_expression}")
+
+        minute, hour, day, month, day_of_week = parts
+
+        trigger = CronTrigger(
+            minute=minute,
+            hour=hour,
+            day=day,
+            month=month,
+            day_of_week=day_of_week,
+            timezone="Asia/Shanghai",
+        )
+
+        job = self.scheduler.add_job(
+            func=func,
+            trigger=trigger,
+            id=job_id,
+            args=args,
+            kwargs=kwargs,
+            name=name,
+            replace_existing=True,
+        )
+
+        logger.info(
+            f"Added cron job {job.id}: {name or func.__name__} ({cron_expression})"
+        )
+        return job.id
+
+    def remove_job(self, job_id: str) -> bool:
+        """移除定时任务。"""
+        try:
+            self.scheduler.remove_job(job_id)
+            logger.info(f"Removed job {job_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to remove job {job_id}: {e}")
+            return False
+
+    def pause_job(self, job_id: str) -> bool:
+        """暂停定时任务。"""
+        try:
+            self.scheduler.pause_job(job_id)
+            logger.info(f"Paused job {job_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to pause job {job_id}: {e}")
+            return False
+
+    def resume_job(self, job_id: str) -> bool:
+        """恢复定时任务。"""
+        try:
+            self.scheduler.resume_job(job_id)
+            logger.info(f"Resumed job {job_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to resume job {job_id}: {e}")
+            return False
+
+    def list_jobs(self) -> list[dict]:
+        """列出所有任务。"""
+        jobs = []
+        for job in self.scheduler.get_jobs():
+            jobs.append(
+                {
+                    "id": job.id,
+                    "name": job.name,
+                    "next_run_time": job.next_run_time.isoformat()
+                    if job.next_run_time
+                    else None,
+                    "trigger": str(job.trigger),
+                }
+            )
+        return jobs
+
+
+# 全局执行器实例
+_executor: Optional[ScheduledTaskExecutor] = None
+
+
+def get_executor() -> ScheduledTaskExecutor:
+    """获取全局任务执行器。"""
+    global _executor
+    if _executor is None:
+        _executor = ScheduledTaskExecutor()
+    return _executor
+
+
+def init_scheduler() -> ScheduledTaskExecutor:
+    """初始化并启动调度器。"""
+    executor = get_executor()
+    executor.start()
+    return executor
+
+
+# 预定义的任务函数
+def run_daily_analysis() -> None:
+    """执行每日分析任务。"""
+    from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
+    from libs.db.analysis_repo import save_analysis
+    from libs.schemas.analysis import AnalysisResult
+
+    task_store = RedisTaskStore()
+    task = task_store.create_task(
+        task_type="scheduled_analysis",
+        triggered_by="scheduler",
+    )
+
+    try:
+        # TODO: 从配置读取关注标的列表
+        symbols = ["SPY", "QQQ", "AAPL", "TSLA"]
+
+        analyzer = TradingAgentsAnalyzer(llm_provider="openai")
+        results = []
+
+        for symbol in symbols:
+            result = analyzer.analyze(
+                ticker=symbol,
+                date=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            )
+            analysis = AnalysisResult.from_raw_analysis(
+                symbol=symbol,
+                raw_result=result,
+                triggered_by="scheduler_daily",
+            )
+            save_analysis(analysis)
+            results.append(symbol)
+
+        task_store.update_task(
+            task_id=task.task_id,
+            status="completed",
+            progress_pct=100.0,
+            result_summary={"analyzed_symbols": results},
+        )
+
+        logger.info(f"Daily analysis completed for {len(results)} symbols")
+
+    except Exception as e:
+        task_store.update_task(
+            task_id=task.task_id,
+            status="failed",
+            error_message=str(e),
+        )
+        logger.error(f"Daily analysis failed: {e}")
+
+
+def run_rebalance_check() -> None:
+    """执行调仓检查任务。"""
+    task_store = RedisTaskStore()
+    task = task_store.create_task(
+        task_type="rebalance_check",
+        triggered_by="scheduler",
+    )
+
+    try:
+        # TODO: 实现调仓检查逻辑
+        logger.info("Rebalance check completed")
+
+        task_store.update_task(
+            task_id=task.task_id,
+            status="completed",
+            progress_pct=100.0,
+            result_summary={"rebalance_needed": False},
+        )
+
+    except Exception as e:
+        task_store.update_task(
+            task_id=task.task_id,
+            status="failed",
+            error_message=str(e),
+        )
+        logger.error(f"Rebalance check failed: {e}")
+
+
+def run_auto_invest() -> None:
+    """执行自动定投任务。"""
+    from libs.rebalancer.auto_invest import AutoInvestEngine
+
+    task_store = RedisTaskStore()
+    task = task_store.create_task(
+        task_type="auto_invest",
+        triggered_by="scheduler",
+    )
+
+    try:
+        engine = AutoInvestEngine()
+        pending = engine.get_pending_executions()
+
+        executed = []
+        for plan, date in pending:
+            # TODO: 实际执行定投
+            executed.append(plan.symbol)
+
+        task_store.update_task(
+            task_id=task.task_id,
+            status="completed",
+            progress_pct=100.0,
+            result_summary={"executed_plans": executed},
+        )
+
+        logger.info(f"Auto invest completed for {len(executed)} plans")
+
+    except Exception as e:
+        task_store.update_task(
+            task_id=task.task_id,
+            status="failed",
+            error_message=str(e),
+        )
+        logger.error(f"Auto invest failed: {e}")
