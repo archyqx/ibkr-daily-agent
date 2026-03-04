@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -60,7 +61,9 @@ def cash_ratio_below_min(policy: Policy, snapshot: PortfolioSnapshot) -> Optiona
     return None
 
 
-def exceeds_max_single_position(policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot) -> Optional[str]:
+def exceeds_max_single_position(
+    policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot
+) -> Optional[str]:
     max_single = policy.dna.constraints.max_single_position_pct
 
     def proposed_pct() -> float:
@@ -70,7 +73,9 @@ def exceeds_max_single_position(policy: Policy, proposal: TradeProposal, snapsho
             return (proposal.size_value / snapshot.nav) * 100
         return 0.0
 
-    current_pct = next((p.pct for p in snapshot.positions if p.symbol == proposal.symbol), 0.0)
+    current_pct = next(
+        (p.pct for p in snapshot.positions if p.symbol == proposal.symbol), 0.0
+    )
     total_pct = current_pct + proposed_pct()
     if total_pct > max_single:
         return f"position pct {total_pct:.2f}% exceeds max {max_single}%"
@@ -95,12 +100,55 @@ def falling_knife_detector(proposal: TradeProposal) -> Optional[str]:
     return None
 
 
-def earnings_within_days(proposal: TradeProposal, days: int = 2) -> Optional[str]:
-    # Placeholder until calendar integration
+def check_gross_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[str]:
+    """检查总暴露限制。"""
+    constraints = policy.dna.constraints
+    current_gross = sum(p.notional for p in snapshot.positions if p.notional > 0)
+    gross_limit = (constraints.max_gross_exposure_pct / 100.0) * snapshot.nav
+
+    if current_gross > gross_limit:
+        return f"总暴露 {current_gross / snapshot.nav * 100:.1f}% > {constraints.max_gross_exposure_pct}%"
     return None
 
 
-def run_pretrade_gate(policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot) -> GateResult:
+def check_net_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[str]:
+    """检查净暴露限制。"""
+    constraints = policy.dna.constraints
+    current_long = sum(p.notional for p in snapshot.positions if p.notional > 0)
+    current_short = sum(abs(p.notional) for p in snapshot.positions if p.notional < 0)
+    current_net = current_long - current_short
+
+    net_limit = (constraints.max_net_exposure_pct / 100.0) * snapshot.nav
+
+    if abs(current_net) > net_limit:
+        return f"净暴露 {current_net / snapshot.nav * 100:.1f}% > {constraints.max_net_exposure_pct}%"
+    return None
+
+
+def check_earnings_window(
+    symbol: str, days_window: int = 5
+) -> tuple[bool, Optional[str]]:
+    """检查是否在财报窗口期内。
+
+    TODO: 集成真实财报日历数据源
+    当前返回 False（不阻断）
+    """
+    # TODO: 实现真实财报日历检查
+    # 需要集成 OpenBB 或其他财报数据源
+    return False, None
+
+
+def earnings_within_days(proposal: TradeProposal, days: int = 2) -> Optional[str]:
+    """检查是否在财报窗口期内。"""
+    in_window, message = check_earnings_window(proposal.symbol, days)
+    if in_window:
+        return message
+    return None
+
+
+def run_pretrade_gate(
+    policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot
+) -> GateResult:
     hard_blocks: List[str] = []
     soft_blocks: List[str] = []
     requires_ack: List[str] = []
@@ -108,11 +156,15 @@ def run_pretrade_gate(policy: Policy, proposal: TradeProposal, snapshot: Portfol
 
     checks = {
         "cash_ratio_below_min": cash_ratio_below_min(policy, snapshot),
-        "exceeds_max_single_position": exceeds_max_single_position(policy, proposal, snapshot),
+        "exceeds_max_single_position": exceeds_max_single_position(
+            policy, proposal, snapshot
+        ),
         "risk_mode_disallow_new_positions": risk_mode_disallow_new_positions(snapshot),
         "chase_high_detector": chase_high_detector(proposal),
         "falling_knife_detector": falling_knife_detector(proposal),
         "earnings_within_days": earnings_within_days(proposal),
+        "check_gross_exposure": check_gross_exposure(policy, snapshot),
+        "check_net_exposure": check_net_exposure(policy, snapshot),
     }
 
     for name, result in checks.items():

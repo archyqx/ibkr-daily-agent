@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from datetime import datetime, timezone
+from typing import Any, Literal, Optional
+from uuid import uuid4
 
 import yaml
 from pydantic import BaseModel
 
 from libs.account.account_type_mapper import AccountTypeMapper
+from libs.db import repo as db_repo
 from libs.policy.gates import (
     GateResult,
     PortfolioSnapshot,
+    Position as GatePosition,
     TradeProposal,
     run_pretrade_gate,
 )
@@ -106,9 +110,12 @@ class DNAComplianceService:
         notional = quantity * price
         portfolio_pct = (notional / nav * 100) if nav > 0 else 0.0
 
+        # 类型转换：str → Literal['buy', 'sell']
+        literal_side: Literal["buy", "sell"] = "buy" if side == "buy" else "sell"
+
         proposal = TradeProposal(
             symbol=symbol,
-            side=side,
+            side=literal_side,
             size_type="portfolio_pct",
             size_value=portfolio_pct,
             limit_price=price,
@@ -120,7 +127,7 @@ class DNAComplianceService:
 
         # 构建投资组合快照
         positions = [
-            PortfolioSnapshot.Position(
+            GatePosition(
                 symbol=p.get("symbol", ""),
                 notional=p.get("market_value", 0),
                 pct=(p.get("market_value", 0) / nav * 100) if nav > 0 else 0,
@@ -238,7 +245,7 @@ class DNAComplianceService:
         """生成合规检查报告。"""
         return {
             "order_id": result.order_id,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "status": "PASS" if result.passed else "FAIL",
             "summary": {
                 "symbol": result.symbol,
