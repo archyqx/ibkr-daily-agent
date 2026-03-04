@@ -106,7 +106,37 @@
 - Streamlit: https://docs.streamlit.io/
 - FastAPI: https://fastapi.tiangolo.com/
 
-## 7. 当前链路总结（运行时）
+## 7. Evidence Pack Builder（证据包系统）
+
+### 用途
+- 结构化证据链管理
+- 多源数据统一打包（IBKR + OpenBB + TradingAgents）
+- 决策可追溯与归因分析
+
+### 架构分层
+```
+Tier 0（客观事实） → IBKR 持仓、OpenBB 价格
+Tier 1（计算指标） → RSI、MACD、布林带、均线
+Tier 2（主观判断） → TradingAgents AI 分析
+```
+
+### 接入方式
+- Builder: `libs/evidence/pack_builder.py`
+- Synthesizer: `libs/evidence/synthesizer.py`
+- Schemas: `libs/schemas/evidence_pack.py`
+
+### 配置位置
+- Dashboard 持仓分析页自动调用
+- 无需额外配置
+
+### 技术特点
+- 并行数据获取（asyncio）
+- 证据过期检查（默认 1 小时）
+- 多 Agent 意见解构与共识评估
+
+---
+
+## 8. 当前链路总结（运行时）
 
 ```text
 Dashboard/服务层
@@ -115,8 +145,12 @@ Dashboard/服务层
 
 持仓估值：
   持仓事实来自 IBKR，行情估值优先 OpenBB
+
+AI 分析：
+  TradingAgents → Evidence Pack → Decision Synthesizer → 最终建议
 ```
 
 这也是你当前项目最关键的集成特征：
 - `ib_async` 负责 IBKR 交易与持仓事实
 - OpenBB 负责主行情估值与基准数据
+- **Evidence Pack** 负责结构化证据链与决策合成（新增）

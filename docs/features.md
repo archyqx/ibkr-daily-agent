@@ -101,97 +101,107 @@ OpenBB 实时 → DB 缓存快照 → 标记不可用
 
 ### 5. TradingAgents AI 分析
 
-**调用模式**：
-1. **本地模式**：直接 Python import（默认）
-2. **API 模式**：HTTP 调用远程服务（可扩展）
+**功能描述**：集成 TradingAgents 多代理金融分析框架。
 
-**多 LLM 配置**：
-- 支持同时配置多个 provider（OpenAI/Gemini/Claude 等）
-- 预留交叉验证框架（加权投票共识）
-- 成本预算控制：每日/单次上限
+**关键特性**：
+- **多代理协作**：Fundamental/Technical/Sentiment Analysts + Bull/Bear Researchers
+- **决策输出**：Buy/Sell/Hold + 置信度 + 完整分析报告
+- **多 LLM Provider**：支持 OpenAI/Gemini/Claude/Local
+- **结果持久化**：分析结果存入 PostgreSQL，支持历史回溯
+- **任务追踪**：Redis 实时追踪分析进度
 
-**分析流程**：
-1. 用户选择标的 → 触发分析
-2. 并行调用多个 agent（基本面/情绪/新闻/技术面）
-3. 多空辩论生成决策
-4. 输出：决策(Buy/Sell/Hold) + 置信度 + 风险等级 + 分析报告
-
----
-
-### 6. 自动化交易控制
-
-**开关粒度**：
-- 全局总开关
-- 分类开关（长线/短线 × 买/卖/调仓）
-- 限额控制（次数/金额/交易量）
-
-**定投计划**：
-- 频率：日/周/双周/月
-- 策略：固定金额/价值平均/智能定投
-- 标的搜索：集成 yfinance 真实标的选择
-- 执行记录：完整的投入统计和下次执行预测
-
-**告警机制**：
-- 站内通知（必达）
-- 邮件推送（可开关）
-- Webhook（自定义端点）
-- 触发条件：大额交易/单日亏损/风控拒绝
-
----
-
-### 7. 定期分析调度
-
-**Cron 表达式支持**：
-- 12种常用预设（每分钟到美股收盘）
-- 可视化编辑器 + 语法验证
-- 美股特殊时段：开盘(21:30 CST)/收盘(04:00 CST)
-
-**分析类型**：
-- 市场概览
-- 持仓分析
-- 风险评估
-- 再平衡建议
-- 新闻汇总
-- TradingAgents 深度分析
-
-**输出管理**：
-- 格式：Markdown/HTML/PDF/JSON
-- 保留策略：默认 30 天
-- 邮件推送：独立 SMTP 配置
-
----
-
-## 🔧 配置体系
-
-### 核心配置文件
-
-| 文件 | 用途 | 热加载 |
-|------|------|--------|
-| `configs/account_dna.yaml` | 账户DNA、风控规则、交易限制 | 部分支持 |
-| `configs/llm_providers.yaml` | LLM provider 密钥和参数 | 是 |
-| `.env` | 数据库、Redis、敏感密钥 | 否（需重启） |
-
-### 环境变量
-
-```bash
-# 数据库
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=ibkr_agent
-
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
-
-# IBKR
-IBKR_GATEWAY_HOST=127.0.0.1
-IBKR_GATEWAY_PORT=4002
-
-# LLM API Keys
-OPENAI_API_KEY=sk-...
-GEMINI_API_KEY=...
-ANTHROPIC_API_KEY=...
+**配置位置**：`configs/account_dna.yaml`
+```yaml
+tradingagents:
+  enabled: true
+  llm_provider: openai
+  model_hint: ''
+  timeout_seconds: 240
 ```
+
+---
+
+### 5.5 Evidence Pack Builder（证据包构建器）
+
+**功能描述**：结构化证据链系统，将分散的数据源统一打包为可追溯的证据包。
+
+**关键特性**：
+- **三级证据分层**：
+  - **Tier 0（客观事实）**：价格、持仓、财务数据 — 来自 IBKR/OpenBB，可验证
+  - **Tier 1（计算指标）**：RSI、MACD、布林带、均线 — 本地计算，基于规则
+  - **Tier 2（主观判断）**：AI 分析、新闻情绪 — 来自 TradingAgents，含置信度
+- **多源数据整合**：IBKR 真实持仓 + OpenBB 行情 + TradingAgents AI 分析
+- **可追溯性**：每个证据项包含来源、时间戳、置信度、元数据
+- **过期策略**：自动检查证据时效性（默认 1 小时）
+
+**技术实现**：
+- Schemas：`libs/schemas/evidence_pack.py`
+- Builder：`libs/evidence/pack_builder.py`
+- 测试：`tests/unit/test_evidence_pack.py`
+
+**使用示例**：
+```python
+from libs.evidence import EvidencePackBuilder
+
+builder = EvidencePackBuilder()
+pack = await builder.build(
+    symbol="AAPL",
+    include_tier0=True,  # 价格 + 持仓
+    include_tier1=True,  # 技术指标
+    include_tier2=True,  # AI 分析
+)
+
+# 获取各层证据
+price = pack.get_latest_price()  # 最新价格
+position = pack.get_user_position()  # 用户持仓
+rsi = [i for i in pack.get_tier1_metrics() if i.item_type == "rsi"][0]
+```
+
+---
+
+### 5.6 Decision Synthesizer（决策合成引擎）
+
+**功能描述**：基于 Evidence Pack 合成最终投资建议，展示多 Agent 结论并给出可操作建议。
+
+**关键特性**：
+- **多 Agent 意见展示**：分别列出 Fundamental/Technical/Sentiment Analyst 的意见
+- **共识强度评估**：Strong / Moderate / Weak / Divided
+- **技术指标分析**：RSI、MACD、布林带、MA20/50/200 信号汇总
+- **多空因素对比**：清晰列出看涨/看跌/中性因素及其权重
+- **结合用户持仓**：根据现有仓位给出具体操作建议（加仓/减仓/持有）
+- **风险等级评估**：Low / Medium / High
+
+**输出示例**：
+```
+最终决策：BUY
+置信度：85%
+共识强度：Strong
+风险等级：Medium
+
+操作建议：建议买入增持（当前仓位 25.0%）。置信度 85%，可考虑加仓至目标仓位。
+
+多 Agent 意见：
+- fundamental_analyst: BUY (90%)
+- technical_analyst: BUY (85%)
+- sentiment_analyst: HOLD (60%)
+
+技术指标：
+- RSI(14): 65.00 (neutral)
+- MACD: 0.52 (bullish)
+- MA20: $170.00 (above)
+
+看涨因素：
+- fundamental_analyst 建议买入 (权重 0.27)
+- MACD 看涨信号 (权重 0.25)
+
+看跌因素：
+- sentiment_analyst 建议持有 (权重 0.12)
+```
+
+**技术实现**：
+- Schemas：`libs/schemas/evidence_pack.py:SynthesisResult`
+- Synthesizer：`libs/evidence/synthesizer.py`
+- Dashboard 集成：`services/dashboard/pages/2_持仓分析.py`
 
 ---
 

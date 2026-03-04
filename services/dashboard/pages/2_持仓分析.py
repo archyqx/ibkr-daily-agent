@@ -22,6 +22,7 @@ from typing import cast
 from libs.broker.ibkr_adapter import IBKRAdapter
 from libs.data_services_domain.openbb_adapter import OpenBBAdapter
 from libs.db.repo import latest_positions_snapshot
+from libs.evidence import EvidencePackBuilder, DecisionSynthesizer
 from libs.portfolio.beta_calculator import BetaCalculator
 from libs.settings import get_settings
 from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
@@ -545,38 +546,160 @@ with col_ta_2:
     st.caption(f"分析基于多代理框架（llm_provider={ta_provider}），首次运行可能较慢。")
 
 if not ta_enabled:
-    st.info("TradingAgents 当前在配置中处于关闭状态，请在“数据与模型配置”页面启用。")
+    st.info("TradingAgents 当前在配置中处于关闭状态，请在「数据与模型配置」页面启用。")
 elif not symbol_options:
     st.info("当前无持仓，无法执行 TradingAgents 分析。")
 elif run_ta:
     with st.spinner(f"正在分析 {selected_symbol}..."):
         try:
+            import nest_asyncio
+
+            nest_asyncio.apply()
+            import asyncio
+
+            # 1. 运行 TradingAgents 分析（保留原有逻辑）
             analyzer = get_ta_analyzer(ta_provider)
-            result = analyzer.analyze(
+            ta_result = analyzer.analyze(
                 ticker=selected_symbol,
                 date=datetime.now().strftime("%Y-%m-%d"),
             )
 
-            st.success("分析完成")
-            col_res_1, col_res_2, col_res_3 = st.columns(3)
-            with col_res_1:
-                st.metric("决策", result.decision.upper())
-            with col_res_2:
-                st.metric("置信度", f"{result.confidence:.2%}")
-            with col_res_3:
-                st.metric("风险等级", result.risk_level)
+            # 2. 构建 Evidence Pack（新增）
+            with st.spinner("正在构建证据包..."):
+                builder = EvidencePackBuilder()
 
-            st.progress(max(0.0, min(1.0, float(result.confidence))))
-            st.text_area(
-                "分析报告",
-                value=result.analysis_report,
-                height=240,
-                disabled=True,
-            )
+                async def build_pack():
+                    return await builder.build(
+                        symbol=selected_symbol,
+                        include_tier0=True,
+                        include_tier1=True,
+                        include_tier2=True,
+                    )
+
+                evidence_pack = asyncio.run(build_pack())
+
+            # 3. 合成决策（新增）
+            with st.spinner("正在合成决策..."):
+                synthesizer = DecisionSynthesizer()
+                synthesis_result = synthesizer.synthesize(
+                    evidence_pack=evidence_pack,
+                    include_user_position=True,
+                )
+
+            # 4. 展示结果
+            st.success("分析完成")
+
+            # 最终决策卡片
+            st.markdown("### 🎯 最终决策")
+            col_dec_1, col_dec_2, col_dec_3, col_dec_4 = st.columns(4)
+            with col_dec_1:
+                st.metric("决策", synthesis_result.final_decision.upper())
+            with col_dec_2:
+                st.metric("置信度", f"{synthesis_result.final_confidence:.0%}")
+            with col_dec_3:
+                st.metric("共识强度", synthesis_result.consensus_strength)
+            with col_dec_4:
+                st.metric("风险等级", synthesis_result.risk_level)
+
+            # 操作建议
+            if synthesis_result.action_recommendation:
+                st.info(f"💡 **操作建议**: {synthesis_result.action_recommendation}")
+
+            # 多 Agent 意见
+            if synthesis_result.agent_opinions:
+                st.markdown("### 🤖 多 Agent 意见")
+                for op in synthesis_result.agent_opinions:
+                    with st.expander(
+                        f"**{op.agent_name}**: {op.opinion.upper()} (置信度 {op.confidence:.0%})"
+                    ):
+                        st.write(f"**理由**：{op.reasoning[:200]}...")
+                        if op.key_metrics:
+                            st.json(op.key_metrics)
+
+            # 技术指标
+            tier1_items = evidence_pack.get_tier1_metrics()
+            if tier1_items:
+                st.markdown("### 📊 技术指标")
+                tech_col1, tech_col2 = st.columns(2)
+                with tech_col1:
+                    for item in tier1_items:
+                        if item.item_type in ["rsi", "macd"]:
+                            if item.item_type == "rsi":
+                                st.metric(
+                                    "RSI(14)",
+                                    f"{item.value:.2f}",
+                                    delta=item.metadata.get("signal", ""),
+                                )
+                            elif item.item_type == "macd":
+                                macd_data = item.value
+                                st.metric(
+                                    "MACD",
+                                    f"{macd_data['macd']:.2f}",
+                                    delta=f"Hist: {macd_data['histogram']:.2f}",
+                                )
+                with tech_col2:
+                    for item in tier1_items:
+                        if item.item_type.startswith("ma"):
+                            st.metric(
+                                item.item_type.upper(),
+                                f"${item.value:.2f}",
+                                delta=item.metadata.get("signal", ""),
+                            )
+
+            # 多空因素对比
+            st.markdown("### ⚖️ 多空因素对比")
+            if synthesis_result.bullish_factors or synthesis_result.bearish_factors:
+                bull_col, bear_col = st.columns(2)
+                with bull_col:
+                    if synthesis_result.bullish_factors:
+                        st.markdown("**🟢 看涨因素**")
+                        for factor, weight in synthesis_result.bullish_factors:
+                            st.write(f"- {factor} (权重 {weight:.2f})")
+                with bear_col:
+                    if synthesis_result.bearish_factors:
+                        st.markdown("**🔴 看跌因素**")
+                        for factor, weight in synthesis_result.bearish_factors:
+                            st.write(f"- {factor} (权重 {weight:.2f})")
+
+            # 用户持仓上下文
+            if synthesis_result.user_position_context:
+                st.markdown("### 💼 您的持仓")
+                pos_ctx = synthesis_result.user_position_context
+                pos_col1, pos_col2, pos_col3, pos_col4 = st.columns(4)
+                with pos_col1:
+                    st.metric("持股数", f"{pos_ctx.get('shares', 0):.0f}")
+                with pos_col2:
+                    st.metric("成本价", f"${pos_ctx.get('cost', 0):.2f}")
+                with pos_col3:
+                    st.metric("仓位占比", f"{pos_ctx.get('pct', 0):.1f}%")
+                with pos_col4:
+                    pnl = pos_ctx.get("unrealized_pnl", 0)
+                    st.metric(
+                        "未实现盈亏", f"${pnl:.2f}", delta="盈利" if pnl > 0 else "亏损"
+                    )
+
+            # 完整报告
+            if synthesis_result.full_report:
+                with st.expander("📄 查看完整分析报告"):
+                    st.markdown(synthesis_result.full_report)
+
+            # 原始 TradingAgents 报告（保留向后兼容）
+            with st.expander("📝 原始 TradingAgents 报告"):
+                st.progress(max(0.0, min(1.0, float(ta_result.confidence))))
+                st.text_area(
+                    "分析报告",
+                    value=ta_result.analysis_report,
+                    height=240,
+                    disabled=True,
+                )
+
         except ImportError:
             st.error("未安装 tradingagents，请先安装依赖后重试。")
         except Exception as exc:
             st.error(f"分析失败：{exc}")
+            import traceback
+
+            st.code(traceback.format_exc())
 
 st.markdown("---")
 
