@@ -6,6 +6,15 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-compose-blue.svg)](docker-compose.yml)
 
+> 📚 **一键跳转文档中心**
+>
+> - 🚀 上手指南：[`docs/quickstart.md`](docs/quickstart.md)
+> - 🧩 功能说明：[`docs/features.md`](docs/features.md)
+> - 🛠 运维指南：[`docs/operations.md`](docs/operations.md)
+> - 🏗 架构设计：[`docs/architecture.md`](docs/architecture.md)
+> - 🔌 组件集成：[`docs/integrations.md`](docs/integrations.md)
+> - 🗂 文档索引：[`docs/README.md`](docs/README.md)
+
 ---
 
 ## 📖 目录
