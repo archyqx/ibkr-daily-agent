@@ -2,15 +2,23 @@
 
 # pyright: reportMissingImports=false
 
+import sys
 from pathlib import Path
 from datetime import date
+import re
+
+ROOT_DIR = Path(__file__).resolve().parents[3]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 import streamlit as st
 import yaml
 
 from libs.alerts import AlertChannels, AlertDispatcher
+from libs.db.repo import latest_positions_snapshot
 from libs.execution.auto_control import AutoTradingController
 from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency, InvestStatus
+from libs.settings import get_settings
 
 st.title("🤖 自动交易控制")
 st.markdown("配置自动交易开关、限额和告警设置")
@@ -18,6 +26,73 @@ st.markdown("配置自动交易开关、限额和告警设置")
 if "auto_invest_planner" not in st.session_state:
     st.session_state.auto_invest_planner = AutoInvestPlanner()
 planner: AutoInvestPlanner = st.session_state.auto_invest_planner
+
+
+@st.cache_data(ttl=3600)
+def get_default_symbols() -> list[str]:
+    base = [
+        "SPY",
+        "QQQ",
+        "QQQM",
+        "VTI",
+        "VOO",
+        "SGOV",
+        "TLT",
+        "GLD",
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "MSTR",
+    ]
+    symbols = list(base)
+    try:
+        settings = get_settings()
+        if settings.ibkr_account_id:
+            snaps = latest_positions_snapshot(settings.ibkr_account_id)
+            for p in snaps:
+                s = str(p.symbol).upper().strip()
+                if s and s not in symbols:
+                    symbols.append(s)
+    except Exception:
+        pass
+    return symbols
+
+
+@st.cache_data(ttl=1800)
+def search_symbols_from_yfinance(query: str) -> list[dict[str, str]]:
+    q = query.strip()
+    if not q:
+        return []
+    try:
+        import yfinance as yf
+    except Exception:
+        return []
+
+    try:
+        search = yf.Search(q, max_results=20)
+        quotes = getattr(search, "quotes", []) or []
+    except Exception:
+        return []
+
+    results = []
+    seen: set[str] = set()
+    for item in quotes:
+        symbol = str(item.get("symbol", "")).strip().upper()
+        if not symbol or symbol in seen:
+            continue
+        seen.add(symbol)
+        name = str(item.get("shortName") or item.get("longName") or "").strip()
+        quote_type = str(item.get("quoteType") or "").strip()
+        exchange = str(item.get("exchange") or item.get("exchDisp") or "").strip()
+        label = symbol
+        if name:
+            label += f" - {name}"
+        meta = "/".join([x for x in [quote_type, exchange] if x])
+        if meta:
+            label += f" ({meta})"
+        results.append({"symbol": symbol, "label": label})
+    return results
+
 
 st.markdown("---")
 
@@ -53,16 +128,30 @@ toggles = auto_config.get("toggles", {})
 
 with col1:
     st.markdown("**长线账户**")
-    long_buy = st.checkbox("买入", value=toggles.get("long_term_buy", True))
-    long_sell = st.checkbox("卖出", value=toggles.get("long_term_sell", True))
-    long_rebalance = st.checkbox("调仓", value=toggles.get("long_term_rebalance", True))
+    long_buy = st.checkbox(
+        "买入", value=toggles.get("long_term_buy", True), key="toggle_long_buy"
+    )
+    long_sell = st.checkbox(
+        "卖出", value=toggles.get("long_term_sell", True), key="toggle_long_sell"
+    )
+    long_rebalance = st.checkbox(
+        "调仓",
+        value=toggles.get("long_term_rebalance", True),
+        key="toggle_long_rebalance",
+    )
 
 with col2:
     st.markdown("**短线账户**")
-    short_buy = st.checkbox("买入", value=toggles.get("short_term_buy", True))
-    short_sell = st.checkbox("卖出", value=toggles.get("short_term_sell", True))
+    short_buy = st.checkbox(
+        "买入", value=toggles.get("short_term_buy", True), key="toggle_short_buy"
+    )
+    short_sell = st.checkbox(
+        "卖出", value=toggles.get("short_term_sell", True), key="toggle_short_sell"
+    )
     short_rebalance = st.checkbox(
-        "调仓", value=toggles.get("short_term_rebalance", False)
+        "调仓",
+        value=toggles.get("short_term_rebalance", False),
+        key="toggle_short_rebalance",
     )
 
 st.markdown("---")
@@ -103,7 +192,38 @@ with st.expander("创建定投计划", expanded=False):
     col_ai_1, col_ai_2 = st.columns(2)
     with col_ai_1:
         ai_name = st.text_input("计划名称", value="每周定投QQQM")
-        ai_symbol = st.selectbox("标的", ["QQQM", "SPY", "SGOV"], key="ai_symbol")
+
+        symbol_query = st.text_input(
+            "搜索真实标的（代码/名称）",
+            value="",
+            key="ai_symbol_query",
+            help="例如：AAPL / Apple / SPY / Tesla",
+        )
+        search_results = (
+            search_symbols_from_yfinance(symbol_query) if symbol_query.strip() else []
+        )
+        default_symbols = get_default_symbols()
+        result_map = {item["label"]: item["symbol"] for item in search_results}
+
+        if search_results:
+            selected_label = st.selectbox(
+                "搜索结果",
+                options=list(result_map.keys()),
+                key="ai_symbol_search_result",
+            )
+            ai_symbol = result_map[selected_label]
+            st.caption(f"已选：`{ai_symbol}`（来自 yfinance 搜索）")
+        else:
+            ai_symbol = st.selectbox("标的", default_symbols, key="ai_symbol")
+            if symbol_query.strip():
+                st.info("未命中搜索结果，已回退到候选标的列表。")
+
+        manual_symbol = st.text_input(
+            "手动输入代码（可选）", value="", key="ai_manual_symbol"
+        )
+        if manual_symbol.strip():
+            ai_symbol = manual_symbol.strip().upper()
+
         ai_amount = st.number_input(
             "每次金额 (USD)", min_value=100.0, value=1000.0, step=100.0
         )
@@ -124,9 +244,14 @@ with st.expander("创建定投计划", expanded=False):
         )
 
     if st.button("➕ 创建定投计划", use_container_width=True):
+        symbol_clean = str(ai_symbol).strip().upper()
+        if not re.fullmatch(r"[A-Z0-9.\-\^=]{1,20}", symbol_clean):
+            st.error("标的代码格式不合法，请输入真实交易代码（如 AAPL / SPY / BRK.B）")
+            st.stop()
+
         plan = planner.create_plan(
             name=ai_name,
-            symbol=ai_symbol,
+            symbol=symbol_clean,
             amount_usd=float(ai_amount),
             frequency=InvestFrequency(ai_frequency),
             start_date=ai_start_date,

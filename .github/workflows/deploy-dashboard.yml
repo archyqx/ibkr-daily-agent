@@ -6,12 +6,42 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: deploy-dashboard-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}/dashboard
 
 jobs:
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: 安装依赖
+        run: uv sync
+
+      - name: 运行测试
+        run: uv run pytest -q
+
+      - name: 运行 Ruff
+        run: uv run ruff check .
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     environment: dashboard-production
     permissions:
@@ -42,6 +72,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: services/dashboard/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -67,3 +98,31 @@ jobs:
           curl -sS -X POST "$DEPLOY_WEBHOOK_URL" \
             -H "Content-Type: application/json" \
             -d "{\"image\":\"$IMAGE_REF\",\"oauth_client_id\":\"$DASHBOARD_OAUTH_CLIENT_ID\",\"oauth_client_secret\":\"$DASHBOARD_OAUTH_CLIENT_SECRET\"}"
+
+      - name: 部署后健康检查
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DASHBOARD_DEPLOY_WEBHOOK_URL }}
+          DASHBOARD_HEALTHCHECK_URL: ${{ secrets.DASHBOARD_HEALTHCHECK_URL }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then
+            echo "未触发外部部署，跳过健康检查。"
+            exit 0
+          fi
+
+          if [ -z "$DASHBOARD_HEALTHCHECK_URL" ]; then
+            echo "未配置 DASHBOARD_HEALTHCHECK_URL，跳过健康检查。"
+            exit 0
+          fi
+
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$DASHBOARD_HEALTHCHECK_URL" || true)
+            if [ "$code" = "200" ]; then
+              echo "健康检查通过：$DASHBOARD_HEALTHCHECK_URL"
+              exit 0
+            fi
+            echo "等待服务就绪($i/30)，当前状态码: $code"
+            sleep 5
+          done
+
+          echo "健康检查失败：$DASHBOARD_HEALTHCHECK_URL"
+          exit 1

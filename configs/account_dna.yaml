@@ -1,151 +1,144 @@
 account:
-  id: "paper-001"
-  base_currency: "USD"
-  timezone: "America/New_York"
+  base_currency: USD
   broker:
-    paper: true
     ibkr:
-      gateway_host: "127.0.0.1"
+      gateway_host: 127.0.0.1
       gateway_port: 4002
-
-dna:
-  horizon: "swing"
-  objectives:
-    - "capture earnings revisions"
-    - "avoid major drawdowns"
-  drawdown_limits:
-    max_daily_pct: 2.0
-    max_weekly_pct: 4.0
-    hard_stop_pct: 8.0
-  constraints:
-    max_single_position_pct: 8.0
-    max_gross_exposure_pct: 120.0
-    max_net_exposure_pct: 70.0
-  behavioral_profile:
-    tendencies:
-      - "chases strength"
-      - "cuts winners early"
-    reminders:
-      - "check catalyst window"
-      - "size by conviction and liquidity"
-
-risk_policy:
-  regime_modes:
-    normal:
-      triggers: []
-      rules:
-        max_new_positions: 5
-    defensive:
-      triggers:
-        - "vix>25"
-        - "drawdown>3%"
-      rules:
-        max_new_positions: 2
-        reduce_gross_pct: 20
-    de_risk:
-      triggers:
-        - "vix>32"
-        - "drawdown>5%"
-      rules:
-        liquidate_to_net_pct: 20
-
-pretrade_gate:
-  required_inputs:
-    - "thesis"
-    - "invalidation"
-    - "time_horizon_days"
-  hard_blocks:
-    - "cash_ratio_below_min"
-    - "risk_mode_disallow_new_positions"
-  soft_blocks:
-    - "chase_high_detector"
-    - "falling_knife_detector"
-  confirmations:
-    - "earnings_within_days"
-
-execution_playbooks:
-  dip_buy_plan:
-    id: "dip_buy_plan"
-    mode: "semi_auto"
-    steps:
-      - "stage limit orders at support levels"
-      - "monitor volume confirmation"
-    sizing:
-      base_pct: 2.5
-      max_pct: 5.0
-    notes: "Prefer hard-fact catalysts; avoid chasing on weak tape."
-
-execution_policy:
-  default_order_type: "LMT"
-  default_tif: "DAY"
-  max_slippage_bps: 15
-  allow_outside_rth: false
-
-posttrade_audit:
-  log_fields:
-    - "emotion_tag"
-    - "rule_violations"
-    - "score"
-  scoring:
-    weights:
-      plan_adherence: 0.4
-      execution_quality: 0.3
-      risk_respect: 0.3
-    penalties:
-      outside_rth: 5
-      chased_breakout: 7
-
-# 账户类型配置
+    paper: true
+  id: paper-001
+  timezone: Asia/Shanghai
 account_types:
   long_term:
+    description: 持有周期 > 30天，趋势跟踪策略
     enabled: true
-    name: "长线账户"
-    description: "持有周期 > 30天，趋势跟踪策略"
     max_beta: 0.8
-    rebalance_frequency: "weekly"
-
+    name: 长线账户
+    rebalance_frequency: weekly
   short_term:
+    description: 持有周期 ≤ 5天，事件驱动策略
     enabled: true
-    name: "短线账户"
-    description: "持有周期 ≤ 5天，事件驱动策略"
     max_beta: 1.5
-    rebalance_frequency: "daily"
-
-# 自动操作配置
-auto_trading:
-  enabled: true
-  confirmation_required: false
-
-  toggles:
-    long_term_buy: true
-    long_term_sell: true
-    long_term_rebalance: true
-    short_term_buy: true
-    short_term_sell: true
-    short_term_rebalance: false
-
-  limits:
-    daily_trade_limit: 10
-    single_trade_max_usd: 50000
-    daily_volume_max_usd: 200000
-
-# 告警配置
+    name: 短线账户
+    rebalance_frequency: daily
 alerts:
+  conditions:
+    daily_loss_pct: 2.0
+    large_trade_usd: 10000
+    risk_gate_rejected: true
   email:
     enabled: false
     recipients: []
-
   webhook:
     enabled: false
-    url: ""
-
-  conditions:
-    large_trade_usd: 10000
-    daily_loss_pct: 2.0
-    risk_gate_rejected: true
-
+    url: ''
+auto_trading:
+  confirmation_required: false
+  enabled: true
+  limits:
+    daily_trade_limit: 10
+    daily_volume_max_usd: 200000
+    single_trade_max_usd: 50000
+  toggles:
+    long_term_buy: true
+    long_term_rebalance: true
+    long_term_sell: true
+    short_term_buy: true
+    short_term_rebalance: false
+    short_term_sell: true
+dna:
+  behavioral_profile:
+    reminders:
+    - check catalyst window
+    - size by conviction and liquidity
+    tendencies:
+    - chases strength
+    - cuts winners early
+  constraints:
+    max_gross_exposure_pct: 120.0
+    max_net_exposure_pct: 70.0
+    max_single_position_pct: 8.0
+  drawdown_limits:
+    hard_stop_pct: 8.0
+    max_daily_pct: 2.0
+    max_weekly_pct: 4.0
+  horizon: swing
+  objectives:
+  - capture earnings revisions
+  - avoid major drawdowns
+execution_playbooks:
+  dip_buy_plan:
+    id: dip_buy_plan
+    mode: semi_auto
+    notes: Prefer hard-fact catalysts; avoid chasing on weak tape.
+    sizing:
+      base_pct: 2.5
+      max_pct: 5.0
+    steps:
+    - stage limit orders at support levels
+    - monitor volume confirmation
+execution_policy:
+  allow_outside_rth: false
+  default_order_type: LMT
+  default_tif: DAY
+  max_slippage_bps: 15
 market_data:
-  yfinance:
+  openbb:
+    api_keys:
+      fred: ''
     enabled: true
+    note: 主用于估值与基准数据
+    provider: yfinance
+  yfinance:
     default_benchmark: SPY
+    enabled: true
     lookback_days: 252
+posttrade_audit:
+  log_fields:
+  - emotion_tag
+  - rule_violations
+  - score
+  scoring:
+    penalties:
+      chased_breakout: 7
+      outside_rth: 5
+    weights:
+      execution_quality: 0.3
+      plan_adherence: 0.4
+      risk_respect: 0.3
+pretrade_gate:
+  confirmations:
+  - earnings_within_days
+  hard_blocks:
+  - cash_ratio_below_min
+  - risk_mode_disallow_new_positions
+  required_inputs:
+  - thesis
+  - invalidation
+  - time_horizon_days
+  soft_blocks:
+  - chase_high_detector
+  - falling_knife_detector
+risk_policy:
+  regime_modes:
+    de_risk:
+      rules:
+        liquidate_to_net_pct: 20
+      triggers:
+      - vix>32
+      - drawdown>5%
+    defensive:
+      rules:
+        max_new_positions: 2
+        reduce_gross_pct: 20
+      triggers:
+      - vix>25
+      - drawdown>3%
+    normal:
+      rules:
+        max_new_positions: 5
+      triggers: []
+tradingagents:
+  enabled: true
+  llm_provider: openai
+  model_hint: ''
+  timeout_seconds: 240
