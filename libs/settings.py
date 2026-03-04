@@ -25,6 +25,10 @@ class AppSettings(BaseSettings):
     ibkr_client_id: int = 1
     ibkr_account_id: Optional[str] = None
 
+    yfinance_enabled: bool = True
+    yfinance_default_benchmark: str = "SPY"
+    yfinance_lookback_days: int = 252
+
     openai_api_key: Optional[str] = None
     gemini_api_key: Optional[str] = None
     xai_api_key: Optional[str] = None

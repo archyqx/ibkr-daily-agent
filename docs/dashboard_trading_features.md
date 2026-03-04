@@ -162,6 +162,31 @@ python -m apps.console.migrate_db
 
 ---
 
+## 📈 yfinance 前台设置
+
+### 配置入口
+
+- 页面：`services/dashboard/pages/4_系统设置.py`
+- 区块：`📈 yfinance 配置`
+
+### 可配置项
+
+- `enabled`：是否启用 yfinance 数据源
+- `default_benchmark`：默认 Beta 基准（SPY/QQQ/IWM/DIA）
+- `lookback_days`：Beta 回看天数
+
+### 配置落盘位置
+
+- 文件：`configs/account_dna.yaml`
+- 路径：`market_data.yfinance`
+
+### 运行时读取
+
+- `libs/settings.py` 暴露环境变量配置（`YFINANCE_*`）
+- `libs/portfolio/beta_calculator.py` 读取 settings 决定是否启用与默认参数
+
+---
+
 ## 🧪 验证建议
 
 ### 单元测试

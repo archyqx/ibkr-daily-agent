@@ -1,10 +1,59 @@
 """系统设置页面。"""
 
+# pyright: reportMissingImports=false
+
 import streamlit as st
 import os
+from pathlib import Path
+
+import yaml
+
+
+config_path = Path("configs/account_dna.yaml")
+if config_path.exists():
+    with open(config_path, "r", encoding="utf-8") as f:
+        config = yaml.safe_load(f) or {}
+else:
+    config = {}
 
 st.title("🔧 系统设置")
 st.markdown("配置 LLM Provider、API Key 和其他系统参数")
+
+st.markdown("---")
+
+st.subheader("📈 yfinance 配置")
+yfinance_cfg = config.get("market_data", {}).get("yfinance", {})
+
+yfinance_enabled = st.toggle(
+    "启用 yfinance 数据源",
+    value=bool(yfinance_cfg.get("enabled", True)),
+    help="用于 Beta 计算和免费行情数据拉取",
+)
+
+col_yf_1, col_yf_2 = st.columns(2)
+with col_yf_1:
+    yfinance_benchmark = st.selectbox(
+        "默认基准",
+        ["SPY", "QQQ", "IWM", "DIA"],
+        index=["SPY", "QQQ", "IWM", "DIA"].index(
+            str(yfinance_cfg.get("default_benchmark", "SPY"))
+            if str(yfinance_cfg.get("default_benchmark", "SPY"))
+            in {"SPY", "QQQ", "IWM", "DIA"}
+            else "SPY"
+        ),
+        disabled=not yfinance_enabled,
+    )
+with col_yf_2:
+    yfinance_lookback = st.number_input(
+        "回看天数",
+        min_value=60,
+        max_value=1000,
+        value=int(yfinance_cfg.get("lookback_days", 252)),
+        step=1,
+        disabled=not yfinance_enabled,
+    )
+
+st.caption("说明：yfinance 是独立库，同时也是 OpenBB 可选 provider 之一。")
 
 st.markdown("---")
 
@@ -164,8 +213,21 @@ col1, col2, col3 = st.columns([2, 1, 2])
 
 with col2:
     if st.button("💾 保存所有设置", type="primary", use_container_width=True):
+        new_config = dict(config)
+        market_data = dict(new_config.get("market_data", {}))
+        market_data["yfinance"] = {
+            "enabled": bool(yfinance_enabled),
+            "default_benchmark": str(yfinance_benchmark),
+            "lookback_days": int(yfinance_lookback),
+        }
+        new_config["market_data"] = market_data
+
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(config_path, "w", encoding="utf-8") as f:
+            yaml.dump(new_config, f, allow_unicode=True, default_flow_style=False)
+
         st.success("✅ 设置已保存！")
-        st.info("部分设置需要重启服务才能生效。")
+        st.info(f"已写入 {config_path}，部分设置需要重启服务生效。")
 
 # 环境变量预览
 with st.expander("📋 查看环境变量"):
@@ -174,5 +236,8 @@ with st.expander("📋 查看环境变量"):
         "OPENAI_API_KEY": "***" if os.getenv("OPENAI_API_KEY") else "未设置",
         "GEMINI_API_KEY": "***" if os.getenv("GEMINI_API_KEY") else "未设置",
         "ANTHROPIC_API_KEY": "***" if os.getenv("ANTHROPIC_API_KEY") else "未设置",
+        "YFINANCE_ENABLED": bool(yfinance_enabled),
+        "YFINANCE_DEFAULT_BENCHMARK": str(yfinance_benchmark),
+        "YFINANCE_LOOKBACK_DAYS": int(yfinance_lookback),
     }
     st.json(env_vars)

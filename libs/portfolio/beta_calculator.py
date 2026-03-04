@@ -8,6 +8,8 @@ import importlib
 
 import pandas as pd
 
+from libs.settings import get_settings
+
 try:
     yf = importlib.import_module("yfinance")
 except ImportError:
@@ -33,27 +35,34 @@ class BetaCalculator:
     DEFAULT_BENCHMARK: str = "SPY"
     DEFAULT_LOOKBACK_DAYS: int = 252
 
-    def __init__(self, benchmark: str = DEFAULT_BENCHMARK):
-        self.benchmark: str = benchmark
+    def __init__(self, benchmark: str | None = None):
+        settings = get_settings()
+        self._yfinance_enabled: bool = settings.yfinance_enabled
+        self.default_lookback_days: int = settings.yfinance_lookback_days
+        self.benchmark: str = benchmark or settings.yfinance_default_benchmark
         self._cache: dict[str, float] = {}
 
     async def calculate_stock_beta(
         self,
         symbol: str,
-        lookback_days: int = DEFAULT_LOOKBACK_DAYS,
+        lookback_days: int | None = None,
     ) -> float:
         """计算单只股票的 Beta。"""
+        if not self._yfinance_enabled:
+            return 1.0
         if not YFINANCE_AVAILABLE:
             return 1.0
         if yf is None:
             return 1.0
+
+        effective_lookback = lookback_days or self.default_lookback_days
 
         if symbol in self._cache:
             return self._cache[symbol]
 
         try:
             end_date = pd.Timestamp.now()
-            start_date = end_date - pd.Timedelta(days=lookback_days + 30)
+            start_date = end_date - pd.Timedelta(days=effective_lookback + 30)
 
             data = await asyncio.to_thread(
                 yf.download,

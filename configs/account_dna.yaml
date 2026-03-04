@@ -143,3 +143,9 @@ alerts:
     large_trade_usd: 10000
     daily_loss_pct: 2.0
     risk_gate_rejected: true
+
+market_data:
+  yfinance:
+    enabled: true
+    default_benchmark: SPY
+    lookback_days: 252
