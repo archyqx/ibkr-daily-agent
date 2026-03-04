@@ -7,6 +7,38 @@ account:
     paper: true
   id: paper-001
   timezone: Asia/Shanghai
+account_type_mapping:
+  rules:
+    - name: "模拟账户"
+      account_id_pattern: "paper-*"
+      account_type: "unknown"
+      priority: 10
+      block_by_default: true
+    - name: "长线账户"
+      account_id_pattern: "*LT*"
+      account_type: "long_term"
+      priority: 20
+    - name: "短线账户"
+      account_id_pattern: "*ST*"
+      account_type: "short_term"
+      priority: 30
+  views:
+    unknown:
+      display_name: "未知账户"
+      allowed_sides: []
+      max_beta: 0
+      require_confirmation: true
+      block_by_default: true
+    long_term:
+      display_name: "长线账户"
+      allowed_sides: ["buy", "sell", "rebalance"]
+      max_beta: 0.8
+      require_confirmation: false
+    short_term:
+      display_name: "短线账户"
+      allowed_sides: ["buy", "sell"]
+      max_beta: 1.5
+      require_confirmation: true
 account_types:
   long_term:
     description: 持有周期 > 30天，趋势跟踪策略

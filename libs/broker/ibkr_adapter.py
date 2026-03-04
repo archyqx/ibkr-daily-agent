@@ -46,7 +46,7 @@ except ImportError:
 
 
 class IBKRAdapter:
-    """ib_async 真实适配器，支持自动重连。"""
+    """ib_async 真实适配器，支持自动重连和模式校验。"""
 
     def __init__(
         self,
@@ -56,13 +56,18 @@ class IBKRAdapter:
         auto_reconnect: bool = True,
         max_reconnect_attempts: int = 3,
         reconnect_delay: float = 5.0,
+        expected_mode: str = "paper",  # paper 或 live
+        account_whitelist: Optional[list[str]] = None,
     ) -> None:
         self.host: str = host
         self.port: int = port
         self.client_id: int = client_id
+        self.expected_mode: str = expected_mode
+        self.account_whitelist: Optional[list[str]] = account_whitelist
         self._connected: bool = False
         self._ib: Any = None
         self._account_id: Optional[str] = None
+        self._actual_mode: Optional[str] = None
         self._auto_reconnect: bool = auto_reconnect
         self._max_reconnect_attempts: int = max_reconnect_attempts
         self._reconnect_delay: float = reconnect_delay
@@ -79,6 +84,47 @@ class IBKRAdapter:
         accounts = self._ib.managedAccounts()
         if accounts:
             self._account_id = accounts[0]
+
+        # 模式校验
+        self._verify_account_mode()
+
+        # 账户白名单校验
+        self._verify_account_whitelist()
+
+    def _verify_account_mode(self) -> None:
+        """校验实际连接模式与预期模式一致。"""
+        if not self._account_id:
+            return
+
+        # 通过账户 ID 前缀判断模式
+        is_paper = (
+            self._account_id.startswith("D")
+            or self._account_id.startswith("DU")
+            or "paper" in self._account_id.lower()
+        )
+
+        self._actual_mode = "paper" if is_paper else "live"
+
+        # 模式不匹配时拒绝
+        if self._actual_mode != self.expected_mode:
+            self.disconnect()
+            raise IBKRConnectionError(
+                f"账户模式不匹配！预期：{self.expected_mode}, "
+                f"实际：{self._actual_mode}, "
+                f"账户：{self._account_id}"
+            )
+
+    def _verify_account_whitelist(self) -> None:
+        """校验账户在白名单中。"""
+        if not self.account_whitelist:
+            return
+
+        if self._account_id and self._account_id not in self.account_whitelist:
+            self.disconnect()
+            raise IBKRConnectionError(
+                f"账户 {self._account_id} 不在白名单中！"
+                f"允许的账户：{self.account_whitelist}"
+            )
 
     def disconnect(self) -> None:
         if self._ib and self._connected:
