@@ -8,6 +8,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import streamlit as st
+import yaml
 from datetime import datetime, timedelta
 
 st.set_page_config(
@@ -23,25 +24,70 @@ from libs.settings import get_settings
 settings = get_settings()
 is_live = settings.ibkr_mode == "live"
 
-# LIVE 模式全局警示横幅
+# LIVE 模式全局警示（跨页面水印 + 横幅）
 if is_live:
-    st.error(
-        """
-    ### ⚠️  LIVE TRADING MODE - 实盘交易模式
+    # 添加自定义 CSS 实现全屏水印
+    st.markdown("""
+    <style>
+    /* 全屏水印 */
+    .live-watermark {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-45deg);
+        font-size: 120px;
+        color: rgba(255, 0, 0, 0.1);
+        font-weight: bold;
+        z-index: 9999;
+        pointer-events: none;
+        white-space: nowrap;
+    }
+    /* 顶部固定警示条 */
+    .live-alert-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(90deg, #ff4444, #ff0000);
+        color: white;
+        text-align: center;
+        padding: 10px;
+        font-weight: bold;
+        font-size: 16px;
+        z-index: 10000;
+        box-shadow: 0 2px 10px rgba(255,0,0,0.5);
+    }
+    /* 为主内容添加上边距 */
+    .stApp {
+        margin-top: 50px;
+    }
+    </style>
     
-    **当前连接到 IBKR 实盘账户，所有订单将真实执行！**
-    
-    请确认：
-    - ✅ 已充分了解交易风险
-    - ✅ 已设置合理的风险限额
-    - ✅ 已启用二次确认
-    
-    **账户 ID**: {account_id}
-    
-    **模式**: 🔴 LIVE
-    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown"))
+    <div class="live-watermark">🔴 LIVE TRADING</div>
+    <div class="live-alert-bar">
+        ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{account_id} | 请谨慎操作
+    </div>
+    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown")), 
+    unsafe_allow_html=True
     )
-    st.markdown("---")
+    
+    # 侧边栏警示
+    with st.sidebar:
+        st.error("""
+        ### 🔴 实盘交易模式
+        
+        **当前连接到 IBKR 实盘账户**
+        
+        所有交易将：
+        - 💰 使用真实资金
+        - 📊 产生真实盈亏
+        - ⚠️ 无法撤销
+        
+        **操作前请确认**：
+        - ✅ 已充分了解风险
+        - ✅ 已设置风险限额
+        - ✅ 已启用二次确认
+        """)
 
 # 页面标题和系统状态
 st.title("📈 IBKR Daily Agent Dashboard")
@@ -88,16 +134,43 @@ st.markdown("---")
 # 账户选择器 + 关键指标
 account_col, metric1, metric2, metric3, metric4 = st.columns([1.2, 1, 1, 1, 1])
 
+# 读取账户配置
+def get_available_accounts():
+    """获取可用账户列表。"""
+    config_path = Path("configs/account_dna.yaml")
+    if config_path.exists():
+        with open(config_path, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f) or {}
+        accounts = config.get("accounts", {})
+        if accounts:
+            return list(accounts.keys())
+    
+    # 默认账户
+    return ["主账户", "长线账户", "短线账户"]
+
 with account_col:
+    # 账户切换下拉框
+    available_accounts = get_available_accounts()
     selected_account = st.selectbox(
-        "📁 账户视图",
-        ["全部账户", "长线账户", "短线账户", "U123456 (Paper)"],
+        "📁 切换账户",
+        available_accounts,
         index=0,
+        help="选择要查看的账户配置",
     )
-    if "长线" in selected_account:
-        st.caption("策略：低频价值投资 | Beta≤0.8")
-    elif "短线" in selected_account:
-        st.caption("策略：高频技术分析 | Beta≤1.5")
+    
+    # 显示账户信息
+    config_path = Path("configs/account_dna.yaml")
+    if config_path.exists():
+        with open(config_path, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f) or {}
+        account_config = config.get("accounts", {}).get(selected_account, {})
+        
+        if account_config:
+            rebalance = account_config.get("rebalance", {})
+            st.caption(
+                f"调仓频率：{rebalance.get('frequency', 'N/A')} | "
+                f"调仓阈值：±{rebalance.get('threshold_pct', 'N/A')}%"
+            )
 
 with metric1:
     st.metric(label="💰 净资产", value="$100,000", delta="+2.3%")

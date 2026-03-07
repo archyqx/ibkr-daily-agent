@@ -21,9 +21,15 @@ class AppSettings(BaseSettings):
 
     ibkr_mode: str = "paper"
     ibkr_gateway_host: str = "127.0.0.1"
-    ibkr_gateway_port: int = 4002
+    ibkr_gateway_port: Optional[int] = None
     ibkr_client_id: int = 1
     ibkr_account_id: Optional[str] = None
+
+    @property
+    def ibkr_gateway_port_auto(self) -> int:
+        if self.ibkr_gateway_port is not None:
+            return self.ibkr_gateway_port
+        return 4001 if self.ibkr_mode.lower() == "paper" else 4002
 
     yfinance_enabled: bool = True
     yfinance_default_benchmark: str = "SPY"

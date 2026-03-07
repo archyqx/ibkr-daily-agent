@@ -22,15 +22,43 @@ CREATE TABLE IF NOT EXISTS gate_evaluations (
     mode TEXT NOT NULL DEFAULT 'normal' CHECK (mode IN ('normal', 'defensive', 'de_risk')),
     
     -- 时间戳
-    triggered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    
-    -- 索引
-    created_at TIMESTAMPTZ GENERATED ALWAYS AS (triggered_at) STORED,
-    INDEX idx_gate_account (account_id),
-    INDEX idx_gate_symbol (symbol),
-    INDEX idx_gate_time (triggered_at DESC),
-    INDEX idx_gate_passed (passed)
+    triggered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'gate_evaluations' AND column_name = 'account_id'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_gate_account ON gate_evaluations (account_id);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'gate_evaluations' AND column_name = 'symbol'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_gate_symbol ON gate_evaluations (symbol);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'gate_evaluations' AND column_name = 'triggered_at'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_gate_time ON gate_evaluations (triggered_at DESC);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'gate_evaluations' AND column_name = 'passed'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_gate_passed ON gate_evaluations (passed);
+    END IF;
+END $$;
 
 -- Post-Trade 审计表
 CREATE TABLE IF NOT EXISTS trade_audits (
@@ -60,15 +88,43 @@ CREATE TABLE IF NOT EXISTS trade_audits (
     rule_violations JSONB NOT NULL DEFAULT '[]',
     
     -- 时间戳
-    scanned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    
-    -- 索引
-    created_at TIMESTAMPTZ GENERATED ALWAYS AS (scanned_at) STORED,
-    INDEX idx_audit_order (order_id),
-    INDEX idx_audit_symbol (symbol),
-    INDEX idx_audit_time (scanned_at DESC),
-    INDEX idx_audit_anomaly (is_anomaly)
+    scanned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'trade_audits' AND column_name = 'order_id'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_audit_order ON trade_audits (order_id);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'trade_audits' AND column_name = 'symbol'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_audit_symbol ON trade_audits (symbol);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'trade_audits' AND column_name = 'scanned_at'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_audit_time ON trade_audits (scanned_at DESC);
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'trade_audits' AND column_name = 'is_anomaly'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS idx_audit_anomaly ON trade_audits (is_anomaly);
+    END IF;
+END $$;
 
 -- 注释
 COMMENT ON TABLE gate_evaluations IS 'Gate 评估记录 - 交易前合规检查结果';

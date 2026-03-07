@@ -9,35 +9,40 @@ account:
   timezone: Asia/Shanghai
 account_type_mapping:
   rules:
-    - name: "模拟账户"
-      account_id_pattern: "paper-*"
-      account_type: "unknown"
-      priority: 10
-      block_by_default: true
-    - name: "长线账户"
-      account_id_pattern: "*LT*"
-      account_type: "long_term"
-      priority: 20
-    - name: "短线账户"
-      account_id_pattern: "*ST*"
-      account_type: "short_term"
-      priority: 30
+  - account_id_pattern: paper-*
+    account_type: unknown
+    block_by_default: true
+    name: 模拟账户
+    priority: 10
+  - account_id_pattern: '*LT*'
+    account_type: long_term
+    name: 长线账户
+    priority: 20
+  - account_id_pattern: '*ST*'
+    account_type: short_term
+    name: 短线账户
+    priority: 30
   views:
-    unknown:
-      display_name: "未知账户"
-      allowed_sides: []
-      max_beta: 0
-      require_confirmation: true
-      block_by_default: true
     long_term:
-      display_name: "长线账户"
-      allowed_sides: ["buy", "sell", "rebalance"]
+      allowed_sides:
+      - buy
+      - sell
+      - rebalance
+      display_name: 长线账户
       max_beta: 0.8
       require_confirmation: false
     short_term:
-      display_name: "短线账户"
-      allowed_sides: ["buy", "sell"]
+      allowed_sides:
+      - buy
+      - sell
+      display_name: 短线账户
       max_beta: 1.5
+      require_confirmation: true
+    unknown:
+      allowed_sides: []
+      block_by_default: true
+      display_name: 未知账户
+      max_beta: 0
       require_confirmation: true
 account_types:
   long_term:
@@ -55,7 +60,7 @@ account_types:
 alerts:
   conditions:
     daily_loss_pct: 2.0
-    large_trade_usd: 10000
+    large_trade_usd: 10000.0
     risk_gate_rejected: true
   email:
     enabled: false
@@ -65,11 +70,11 @@ alerts:
     url: ''
 auto_trading:
   confirmation_required: false
-  enabled: true
+  enabled: false
   limits:
     daily_trade_limit: 10
-    daily_volume_max_usd: 200000
-    single_trade_max_usd: 50000
+    daily_volume_max_usd: 200000.0
+    single_trade_max_usd: 50000.0
   toggles:
     long_term_buy: true
     long_term_rebalance: true
@@ -169,6 +174,37 @@ risk_policy:
       rules:
         max_new_positions: 5
       triggers: []
+scheduled_analysis:
+  analysis_types:
+  - 市场概览
+  - 持仓分析
+  - 风险评估
+  cron_expression: 0 9 * * *
+  enabled: false
+  output_format: Markdown
+  retention_days: 30
+  tasks:
+  - cron: 0 9 * * *
+    enabled: true
+    last_run: '2026-03-02 09:00:00'
+    name: 每日市场分析
+    next_run: '2026-03-03 09:00:00'
+    status: success
+  - cron: 0 9 * * 1
+    enabled: true
+    last_run: '2026-03-02 09:00:00'
+    name: 每周风险评估
+    next_run: '2026-03-09 09:00:00'
+    status: success
+scheduled_email:
+  enabled: false
+  format: HTML
+  recipients: []
+  smtp_host: ''
+  smtp_password: ''
+  smtp_port: 587
+  smtp_secure: true
+  smtp_user: ''
 tradingagents:
   enabled: true
   llm_provider: openai

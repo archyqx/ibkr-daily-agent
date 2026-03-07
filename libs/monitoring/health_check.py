@@ -189,11 +189,10 @@ def check_postgres_connection() -> HealthStatus:
     try:
         from libs.db.connection import get_connection
 
-        conn = get_connection()
-        with conn.cursor() as cur:
-            cur.execute("SELECT 1")
-            cur.fetchone()
-        conn.close()
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                cur.fetchone()
 
         end = datetime.now(timezone.utc)
         latency = (end - start).total_seconds() * 1000
@@ -218,8 +217,15 @@ def check_postgres_connection() -> HealthStatus:
 
 def get_system_health() -> SystemHealth:
     """获取完整系统健康状态。"""
+    from libs.settings import get_settings
+
+    settings = get_settings()
+
     components = [
-        check_ibkr_connection(),
+        check_ibkr_connection(
+            host=settings.ibkr_gateway_host,
+            port=settings.ibkr_gateway_port_auto,
+        ),
         check_openbb_connection(),
         check_tradingagents_connection(),
         check_redis_connection(),

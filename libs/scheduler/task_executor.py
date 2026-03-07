@@ -231,7 +231,16 @@ def run_daily_analysis() -> None:
 
 
 def run_rebalance_check() -> None:
-    """执行调仓检查任务。"""
+    """执行调仓检查任务（周频强化版）。
+
+    TODO: 完整实现需要集成以下组件：
+    1. RebalanceStateMachine - 状态机（趋势/回撤/保险丝）
+    2. PortfolioTracker - 组合峰值维护
+    3. RebalanceEngine - 调仓执行
+    4. DataFetcher - 市场数据获取
+
+    当前为框架实现，具体逻辑需要在 apps/console/run_rebalance.py 中完善
+    """
     task_store = RedisTaskStore()
     task = task_store.create_task(
         task_type="rebalance_check",
@@ -239,14 +248,22 @@ def run_rebalance_check() -> None:
     )
 
     try:
-        # TODO: 实现调仓检查逻辑
-        logger.info("Rebalance check completed")
+        # 当前实现框架，具体逻辑在 run_rebalance.py 中
+        logger.info("Rebalance check framework ready")
+
+        # TODO: 调用实际的调仓逻辑
+        # from apps.console.run_rebalance import execute_weekly_rebalance
+        # result = execute_weekly_rebalance()
 
         task_store.update_task(
             task_id=task.task_id,
             status="completed",
             progress_pct=100.0,
-            result_summary={"rebalance_needed": False},
+            result_summary={
+                "rebalance_needed": False,
+                "framework_ready": True,
+                "next_step": "完善 apps/console/run_rebalance.py",
+            },
         )
 
     except Exception as e:
@@ -256,6 +273,9 @@ def run_rebalance_check() -> None:
             error_message=str(e),
         )
         logger.error(f"Rebalance check failed: {e}")
+        import traceback
+
+        logger.error(traceback.format_exc())
 
 
 def run_auto_invest() -> None:

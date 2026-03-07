@@ -7,8 +7,11 @@ echo "=========================================="
 echo "停止 IB Gateway"
 echo "=========================================="
 
+IBG_DIR="${IBG_DIR:-/home/coral/ibgateway}"
+PROC_PATTERN="${IBG_DIR}/ibgateway"
+
 # 查找 IB Gateway 进程
-IBG_PIDS=$(pgrep -f "ibgateway" || true)
+IBG_PIDS=$(pgrep -f "${PROC_PATTERN}" || true)
 
 if [ -z "${IBG_PIDS}" ]; then
     echo "ℹ️  IB Gateway 未运行"
@@ -31,7 +34,7 @@ echo "等待进程退出..."
 sleep 5
 
 # 检查是否还有进程在运行
-REMAINING_PIDS=$(pgrep -f "ibgateway" || true)
+REMAINING_PIDS=$(pgrep -f "${PROC_PATTERN}" || true)
 if [ -n "${REMAINING_PIDS}" ]; then
     echo "⚠️  以下进程仍未停止，强制终止..."
     for pid in ${REMAINING_PIDS}; do

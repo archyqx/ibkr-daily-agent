@@ -22,6 +22,5 @@ services:
       TZ: Asia/Shanghai
     volumes:
       - ../ibkr-daily-agent-data/redis/data:/redis/data/:rw
-      - ../ibkr-daily-agent-data/redis/conf:/redis/config:rw
-    command: redis-server /redis/config/redis.conf
+    command: redis-server --appendonly yes --save 60 1 --loglevel warning
     restart: unless-stopped

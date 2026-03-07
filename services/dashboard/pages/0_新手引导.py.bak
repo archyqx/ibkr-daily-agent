@@ -1,0 +1,345 @@
+"""新手引导问卷 - 交互式投资计划配置。"""
+
+# pyright: reportMissingImports=false
+
+import streamlit as st
+import yaml
+from pathlib import Path
+from datetime import datetime
+
+# ==================== 辅助函数（必须放在前面） ====================
+
+
+def generate_recommendation(goal, risk, preferences, frequency):
+    """根据问卷答案生成推荐配置。"""
+
+    # 默认配置
+    rec = {
+        "account_type": "长线账户",
+        "allocation": {"SPY": 0.6, "QQQ": 0.3, "BND": 0.1},
+        "rebalance_freq": "monthly",
+        "max_beta": 0.8,
+        "expected_return": "8-10%",
+        "max_drawdown": "< 15%",
+        "sharpe_ratio": "1.2-1.5",
+    }
+
+    # 根据风险调整
+    if "保守" in risk:
+        rec["allocation"] = {"SPY": 0.4, "QQQ": 0.2, "BND": 0.3, "GLD": 0.1}
+        rec["max_beta"] = 0.5
+        rec["expected_return"] = "5-7%"
+        rec["max_drawdown"] = "< 10%"
+    elif "进取" in risk:
+        rec["allocation"] = {"SPY": 0.5, "QQQ": 0.4, "AAPL": 0.1}
+        rec["max_beta"] = 1.2
+        rec["expected_return"] = "12-15%"
+        rec["max_drawdown"] = "< 25%"
+    elif "激进" in risk:
+        rec["allocation"] = {"QQQ": 0.6, "AAPL": 0.2, "MSFT": 0.2}
+        rec["max_beta"] = 1.5
+        rec["expected_return"] = "15-20%"
+        rec["max_drawdown"] = "< 35%"
+
+    # 根据频率调整
+    if "每月" in frequency:
+        rec["rebalance_freq"] = "monthly"
+    elif "每季度" in frequency:
+        rec["rebalance_freq"] = "quarterly"
+    elif "半年" in frequency:
+        rec["rebalance_freq"] = "semi-annually"
+
+    # 生成字符串表示
+    allocation_str = " + ".join(
+        [f"{k}({v * 100:.0f}%)" for k, v in rec["allocation"].items()]
+    )
+
+    rec["allocation_str"] = allocation_str
+    rec["details"] = {
+        "account_type": rec["account_type"],
+        "allocation": rec["allocation"],
+        "rebalance_frequency": rec["rebalance_freq"],
+        "risk_control": {
+            "max_beta": rec["max_beta"],
+            "max_drawdown": rec["max_drawdown"],
+        },
+    }
+
+    return rec
+
+
+def save_configuration(recommendation):
+    """保存配置到 account_dna.yaml。"""
+    config_path = Path("configs/account_dna.yaml")
+
+    # 读取现有配置
+    if config_path.exists():
+        with open(config_path, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f) or {}
+    else:
+        config = {}
+
+    # 更新配置
+    config["account_types"] = {
+        "long_term": {
+            "enabled": True,
+            "name": recommendation["account_type"],
+            "max_beta": recommendation["max_beta"],
+            "rebalance_frequency": recommendation["rebalance_freq"],
+        }
+    }
+
+    config["auto_trading"] = {
+        "enabled": True,
+        "toggles": {
+            "long_term_buy": True,
+            "long_term_sell": True,
+            "long_term_rebalance": True,
+        },
+        "limits": {
+            "daily_trade_limit": 10,
+            "single_trade_max_usd": 50000,
+            "daily_volume_max_usd": 200000,
+        },
+    }
+
+    # 保存
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.dump(config, f, allow_unicode=True, default_flow_style=False)
+
+    # 同步到 .env
+    from libs.settings import get_settings
+
+    env_file = Path(".env")
+    if env_file.exists():
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+        # 确保 IBKR_MODE 存在
+        if not any(line.startswith("IBKR_MODE=") for line in lines):
+            lines.append("IBKR_MODE=paper")
+        env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    get_settings.cache_clear()
+
+
+# ==================== 页面配置 ====================
+st.set_page_config(page_title="新手引导", page_icon="🎯", layout="wide")
+
+st.title("🎯 投资计划向导")
+st.markdown("**完成以下问卷，系统将为您生成个性化的投资配置方案**")
+
+st.markdown("---")
+
+# ==================== Session State 初始化 ====================
+if "step" not in st.session_state:
+    st.session_state.step = 1
+if "answers" not in st.session_state:
+    st.session_state.answers = {}
+
+# ==================== 进度条 ====================
+total_steps = 5
+progress = st.session_state.step / total_steps
+st.progress(progress)
+st.caption(f"步骤 {st.session_state.step}/{total_steps}")
+
+# ==================== 第 1 步：投资目标 ====================
+if st.session_state.step == 1:
+    st.subheader("第 1 步：投资目标")
+
+    goal = st.radio(
+        "您的投资目标是什么？",
+        [
+            "长期增值（持有周期 > 1 年，追求稳健增长）",
+            "中期配置（持有周期 3-12 个月，平衡收益）",
+            "短期交易（持有周期 < 3 个月，追求超额收益）",
+            "定投策略（定期定额投资，分散风险）",
+        ],
+        index=3,  # 默认推荐定投
+        help="投资目标决定了调仓频率和风险控制策略",
+    )
+
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        if st.button("下一步 →", type="primary", use_container_width=True):
+            st.session_state.answers["goal"] = goal
+            st.session_state.step = 2
+            st.rerun()
+    with col2:
+        st.caption("💡 推荐：定投策略适合大多数投资者，分散风险，长期受益")
+
+# ==================== 第 2 步：风险承受能力 ====================
+elif st.session_state.step == 2:
+    st.subheader("第 2 步：风险承受能力")
+
+    risk_col1, risk_col2 = st.columns(2)
+    with risk_col1:
+        risk_tolerance = st.radio(
+            "您能接受的最大回撤是多少？",
+            [
+                "保守型（最大回撤 < 10%）",
+                "稳健型（最大回撤 10-20%）",
+                "进取型（最大回撤 20-30%）",
+                "激进型（最大回撤 > 30%）",
+            ],
+            index=1,  # 默认稳健型
+        )
+    with risk_col2:
+        st.info(
+            "不同风险类型的历史回撤示例：\n- 保守型：2008 年最大回撤约 8%\n- 稳健型：2008 年最大回撤约 15%\n- 进取型：2008 年最大回撤约 25%"
+        )
+
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        if st.button("← 上一步", use_container_width=True):
+            st.session_state.step = 1
+            st.rerun()
+        if st.button("下一步 →", type="primary", use_container_width=True):
+            st.session_state.answers["risk_tolerance"] = risk_tolerance
+            st.session_state.step = 3
+            st.rerun()
+
+# ==================== 第 3 步：投资偏好 ====================
+elif st.session_state.step == 3:
+    st.subheader("第 3 步：投资偏好")
+
+    st.markdown("请选择您感兴趣的投资方式（可多选）")
+
+    preferences = st.multiselect(
+        "投资偏好",
+        [
+            "指数基金定投（SPY/QQQ 等宽基指数）",
+            "个股价值投资（AAPL/MSFT 等优质公司）",
+            "行业轮动（科技/医疗/金融等行业 ETF）",
+            "量化交易（AI 信号驱动交易）",
+            "债券配置（TLT/BND 等固定收益）",
+            "黄金/大宗商品（GLD 等避险资产）",
+        ],
+        default=["指数基金定投（SPY/QQQ 等宽基指数）"],
+        help="按住 Ctrl/Cmd 可选择多项",
+    )
+
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        if st.button("← 上一步", use_container_width=True):
+            st.session_state.step = 2
+            st.rerun()
+        if st.button("下一步 →", type="primary", use_container_width=True):
+            if not preferences:
+                st.error("请至少选择一项投资偏好")
+            else:
+                st.session_state.answers["preferences"] = preferences
+                st.session_state.step = 4
+                st.rerun()
+
+# ==================== 第 4 步：交易频率 ====================
+elif st.session_state.step == 4:
+    st.subheader("第 4 步：交易频率")
+
+    frequency = st.radio(
+        "您希望的调仓频率？",
+        [
+            "每月一次（适合定投策略）",
+            "每季度一次（适合中长期配置）",
+            "每半年一次（适合长期投资）",
+            "根据市场信号（AI 智能决策）",
+        ],
+        index=0,
+        help="调仓频率影响交易成本和投资收益",
+    )
+
+    # 动态显示建议
+    if "goal" in st.session_state.answers:
+        goal = st.session_state.answers["goal"]
+        if "定投" in goal:
+            st.info("💡 建议：定投策略适合每月调仓，分散买入时点")
+        elif "长期" in goal:
+            st.info("💡 建议：长期投资适合每季度或每半年调仓，降低交易成本")
+
+    col1, col2 = st.columns([1, 4])
+    with col1:
+        if st.button("← 上一步", use_container_width=True):
+            st.session_state.step = 3
+            st.rerun()
+        if st.button("下一步 →", type="primary", use_container_width=True):
+            st.session_state.answers["frequency"] = frequency
+            st.session_state.step = 5
+            st.rerun()
+
+# ==================== 第 5 步：确认配置 ====================
+elif st.session_state.step == 5:
+    st.subheader("第 5 步：确认配置方案")
+
+    # 根据答案生成推荐配置
+    answers = st.session_state.answers
+    goal = answers.get("goal", "")
+    risk = answers.get("risk_tolerance", "")
+    preferences = answers.get("preferences", [])
+    frequency = answers.get("frequency", "")
+
+    # 智能推荐配置
+    recommendation = generate_recommendation(goal, risk, preferences, frequency)
+
+    st.markdown("### 📊 系统推荐配置")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.markdown(f"**账户类型**: {recommendation['account_type']}")
+        st.markdown(f"**投资标的**: {recommendation['allocation_str']}")
+        st.markdown(f"**调仓频率**: {recommendation['rebalance_freq']}")
+        st.markdown(f"**风险控制**: Beta ≤ {recommendation['max_beta']}")
+
+    with col2:
+        st.markdown(f"**预期年化**: {recommendation['expected_return']}")
+        st.markdown(f"**最大回撤**: {recommendation['max_drawdown']}")
+        st.markdown(f"**夏普比率**: {recommendation['sharpe_ratio']}")
+
+    st.markdown("---")
+
+    st.markdown("### ⚙️ 详细配置参数")
+    st.json(recommendation["details"])
+
+    col1, col2, col3 = st.columns([1, 1, 2])
+    with col1:
+        if st.button("← 上一步", use_container_width=True):
+            st.session_state.step = 4
+            st.rerun()
+    with col2:
+        if st.button("🔄 重新答题", use_container_width=True):
+            st.session_state.step = 1
+            st.session_state.answers = {}
+            st.rerun()
+    with col3:
+        if st.button("✅ 接受并保存配置", type="primary", use_container_width=True):
+            # 保存配置到 account_dna.yaml
+            save_configuration(recommendation)
+            st.success("✅ 配置已保存！即将跳转到首页...")
+            st.balloons()
+            import time
+
+            time.sleep(2)
+            st.switch_page("app.py")
+
+# ==================== 侧边栏 ====================
+with st.sidebar:
+    st.markdown("### ℹ️ 使用说明")
+    st.markdown("""
+    **本问卷将帮助您：**
+    - 明确投资目标和风险偏好
+    - 生成个性化配置方案
+    - 快速完成系统初始化
+
+    **预计用时：** 2-3 分钟
+
+    **隐私保护：** 所有数据仅保存在本地
+    """)
+
+    st.markdown("---")
+
+    if st.button("📋 查看当前配置"):
+        config_path = Path("configs/account_dna.yaml")
+        if config_path.exists():
+            with open(config_path, "r", encoding="utf-8") as f:
+                config = yaml.safe_load(f)
+            st.json(config)
+        else:
+            st.info("暂无配置")

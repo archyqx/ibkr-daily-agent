@@ -63,7 +63,7 @@ class ExecutionResult:
 class ExecutionConfig:
     """执行配置。"""
 
-    order_type: OrderType = OrderType.MARKET
+    order_type: OrderType = OrderType.LIMIT  # 默认限价单（价格保护）
     time_in_force: TimeInForce = TimeInForce.DAY
     max_slippage_pct: float = 2.0  # 最大滑点百分比
     retry_attempts: int = 3  # 重试次数
@@ -192,7 +192,16 @@ class AutoInvestEngine:
                     error_message=f"计算股数失败：金额={plan.amount_usd}, 价格={current_price}",
                 )
 
-            # 3. 干跑模式
+            # 3. 计算限价（限价单 = 当前价 × (1 + 滑点容忍度)）
+            limit_price = None
+            if self.config.order_type == OrderType.LIMIT:
+                limit_price = current_price * (1 + self.config.max_slippage_pct / 100)
+                logger.info(
+                    f"限价单配置：当前价=${current_price:.2f}, "
+                    f"限价=${limit_price:.2f} (滑点容忍 {self.config.max_slippage_pct}%)"
+                )
+
+            # 4. 干跑模式
             if self.config.dry_run:
                 logger.info(
                     f"[DRY RUN] 买入 {target_shares}股 {plan.symbol} @ ${current_price:.2f}"
@@ -206,7 +215,7 @@ class AutoInvestEngine:
                     metadata={"dry_run": True},
                 )
 
-            # 4. 实际下单
+            # 5. 实际下单
             if not self.ibkr:
                 return ExecutionResult(
                     success=False,
@@ -217,6 +226,7 @@ class AutoInvestEngine:
                 symbol=plan.symbol,
                 quantity=target_shares,
                 order_type=self.config.order_type,
+                limit_price=limit_price,
             )
 
             if not order_result.success:
@@ -283,6 +293,7 @@ class AutoInvestEngine:
         symbol: str,
         quantity: float,
         order_type: OrderType,
+        limit_price: Optional[float] = None,
     ) -> ExecutionResult:
         """下单。"""
         try:
@@ -293,19 +304,49 @@ class AutoInvestEngine:
                 )
 
             # 调用 IBKR adapter 下单
-            order_id = self.ibkr.place_order(
+            order_snapshot = self.ibkr.place_order(
                 symbol=symbol,
                 side="buy",
                 quantity=quantity,
                 order_type=order_type.value,
+                limit_price=limit_price,
                 tif=self.config.time_in_force.value,
             )
 
-            logger.info(f"订单已提交：{order_id} - {symbol} {quantity}股")
+            # 获取 broker 订单 ID
+            broker_order_id = (
+                str(order_snapshot.broker_order_id)
+                if order_snapshot.broker_order_id
+                else None
+            )
+
+            if limit_price:
+                logger.info(
+                    f"限价单已提交：{broker_order_id} - {symbol} {quantity}股 @ 限价${limit_price:.2f}"
+                )
+            else:
+                logger.info(f"市价单已提交：{broker_order_id} - {symbol} {quantity}股")
 
             return ExecutionResult(
                 success=True,
-                order_id=order_id,
+                order_id=broker_order_id,
+                status=ExecutionStatus.SUBMITTED,
+            )
+
+            # 获取 broker 订单 ID
+            broker_order_id = (
+                order_result.broker_order_id if order_result.broker_order_id else None
+            )
+
+            logger.info(
+                f"订单已提交：{broker_order_id} - {symbol} {quantity}股 @ ${limit_price:.2f}"
+                if limit_price
+                else f"订单已提交：{broker_order_id} - {symbol} {quantity}股"
+            )
+
+            return ExecutionResult(
+                success=True,
+                order_id=broker_order_id,
                 status=ExecutionStatus.SUBMITTED,
             )
 

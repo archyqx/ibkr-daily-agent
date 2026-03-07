@@ -84,10 +84,10 @@ class RebalancePlan:
 class RebalanceConfig:
     """调仓配置。"""
 
-    rebalance_threshold_pct: float = 5.0  # 调仓阈值（偏差超过此值才调仓）
+    rebalance_threshold: float = 0.05  # 调仓阈值（偏差超过此值才调仓，0~1 体系）
     max_single_trade_usd: float = 100000.0  # 单笔交易上限
     min_single_trade_usd: float = 100.0  # 单笔交易下限
-    cash_buffer_pct: float = 2.0  # 现金缓冲（保留一定比例现金）
+    cash_buffer: float = 0.02  # 现金缓冲（保留一定比例现金，0~1 体系）
     order_type: Literal["MKT", "LMT"] = "MKT"  # 订单类型
     time_in_force: Literal["DAY", "GTC"] = "DAY"  # 订单有效期
     dry_run: bool = False  # 干跑模式
@@ -206,10 +206,10 @@ class RebalanceEngine:
         trades = []
 
         for target in targets:
-            # 过滤 1: 偏差超过阈值
-            if abs(target.deviation) < self.config.rebalance_threshold_pct:
+            # 过滤 1: 偏差超过阈值（0~1 体系）
+            if abs(target.deviation) < self.config.rebalance_threshold:
                 logger.debug(
-                    f"跳过 {target.symbol}: 偏差 {target.deviation:.2f}% < 阈值 {self.config.rebalance_threshold_pct}%"
+                    f"跳过 {target.symbol}: 偏差 {target.deviation * 100:.2f}% < 阈值 {self.config.rebalance_threshold * 100}%"
                 )
                 continue
 

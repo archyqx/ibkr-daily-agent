@@ -45,3 +45,6 @@ Desktop.ini
 
 # ---- Docker local volumes (if any) ----
 ibkr-daily-agent-data/
+
+# ---- IB Gateway local secrets ----
+configs/ibg.env

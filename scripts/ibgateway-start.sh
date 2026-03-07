@@ -4,19 +4,40 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IBG_DIR="${SCRIPT_DIR}/ibgateway"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+IBG_DIR="${IBG_DIR:-/home/coral/ibgateway}"
 LOG_DIR="${IBG_DIR}/logs"
-CONFIG_DIR="${IBG_DIR}/config"
+CONFIG_FILE="${PROJECT_ROOT}/configs/ibg.env"
+ENV_FILE="${PROJECT_ROOT}/.env"
+PROC_PATTERN="${IBG_DIR}/ibgateway"
 
 # 创建必要目录
-mkdir -p "${LOG_DIR}" "${CONFIG_DIR}"
+mkdir -p "${LOG_DIR}"
 
-# 默认配置
+if [ -f "${ENV_FILE}" ]; then
+    set -a
+    source <(tr -d '\r' < "${ENV_FILE}")
+    set +a
+fi
+
+if [ -f "${CONFIG_FILE}" ]; then
+    echo "加载配置文件：${CONFIG_FILE}"
+    set -a
+    source <(tr -d '\r' < "${CONFIG_FILE}")
+    set +a
+fi
+
 IBG_USER="${IBG_USER:-}"
 IBG_PASSWORD="${IBG_PASSWORD:-}"
-IBG_TRADING_MODE="${IBG_TRADING_MODE:-paper}"  # paper 或 live
-IBG_API_PORT="${IBG_API_PORT:-4002}"
-IBG_API_HOST="${IBG_API_HOST:-127.0.0.1}"
+IBG_TRADING_MODE="${IBG_TRADING_MODE:-${IBKR_MODE:-paper}}"
+if [ -z "${IBG_API_PORT:-}" ]; then
+    if [ "${IBG_TRADING_MODE}" = "paper" ]; then
+        IBG_API_PORT="4001"
+    else
+        IBG_API_PORT="4002"
+    fi
+fi
+IBG_API_HOST="${IBG_API_HOST:-${IBKR_GATEWAY_HOST:-127.0.0.1}}"
 
 echo "=========================================="
 echo "IB Gateway 启动脚本"
@@ -26,27 +47,32 @@ echo "API 端口：${IBG_API_PORT}"
 echo "API 主机：${IBG_API_HOST}"
 echo "=========================================="
 
-# 检查是否已配置账号
+if [ ! -x "${IBG_DIR}/ibgateway" ]; then
+    echo "❌ 未找到可执行文件：${IBG_DIR}/ibgateway"
+    echo "请先安装 IB Gateway，或通过 IBG_DIR 指定安装目录。"
+    exit 1
+fi
+
+if pgrep -f "${PROC_PATTERN}" >/dev/null 2>&1; then
+    echo "ℹ️  IB Gateway 已在运行。"
+    echo "如需重启，请先执行：./scripts/ibgateway-stop.sh"
+    exit 0
+fi
+
 if [ -z "${IBG_USER}" ] || [ -z "${IBG_PASSWORD}" ]; then
     echo ""
-    echo "⚠️  未配置 IBKR 账号信息"
+    echo "⚠️  未配置 IBKR 账号信息，后续需要在登录窗口手动输入"
     echo ""
     echo "请设置以下环境变量："
     echo "  export IBG_USER='你的 IBKR 用户名'"
     echo "  export IBG_PASSWORD='你的 IBKR 密码'"
     echo ""
     echo "或者编辑配置文件："
-    echo "  ${CONFIG_DIR}/ibg.env"
+    echo "  ${CONFIG_FILE}"
     echo ""
     echo "加载配置文件："
-    echo "  source ${CONFIG_DIR}/ibg.env"
+    echo "  source ${CONFIG_FILE}"
     echo ""
-fi
-
-# 检查是否有配置文件，有则加载
-if [ -f "${CONFIG_DIR}/ibg.env" ]; then
-    echo "加载配置文件：${CONFIG_DIR}/ibg.env"
-    source "${CONFIG_DIR}/ibg.env"
 fi
 
 # 启动 IB Gateway
@@ -54,14 +80,8 @@ echo ""
 echo "🚀 启动 IB Gateway..."
 echo ""
 
-cd "${IBG_DIR}"
-
 # 使用 nohup 后台运行
-nohup ./ibgateway \
-    --trading-mode="${IBG_TRADING_MODE}" \
-    --api-port="${IBG_API_PORT}" \
-    --api-host="${IBG_API_HOST}" \
-    > "${LOG_DIR}/ibgateway.log" 2>&1 &
+nohup "${IBG_DIR}/ibgateway" > "${LOG_DIR}/ibgateway.log" 2>&1 &
 
 IBG_PID=$!
 echo "IB Gateway 已启动 (PID: ${IBG_PID})"

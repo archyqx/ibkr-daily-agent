@@ -3,8 +3,34 @@
 
 set -e
 
-IBG_API_HOST="${IBG_API_HOST:-127.0.0.1}"
-IBG_API_PORT="${IBG_API_PORT:-4002}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENV_FILE="${PROJECT_ROOT}/.env"
+CONFIG_FILE="${PROJECT_ROOT}/configs/ibg.env"
+
+if [ -f "${ENV_FILE}" ]; then
+    set -a
+    source <(tr -d '\r' < "${ENV_FILE}")
+    set +a
+fi
+
+if [ -f "${CONFIG_FILE}" ]; then
+    set -a
+    source <(tr -d '\r' < "${CONFIG_FILE}")
+    set +a
+fi
+
+IBG_TRADING_MODE="${IBG_TRADING_MODE:-${IBKR_MODE:-paper}}"
+if [ -z "${IBG_API_PORT:-}" ]; then
+    if [ "${IBG_TRADING_MODE}" = "paper" ]; then
+        IBG_API_PORT="4001"
+    else
+        IBG_API_PORT="4002"
+    fi
+fi
+IBG_API_HOST="${IBG_API_HOST:-${IBKR_GATEWAY_HOST:-127.0.0.1}}"
+IBG_DIR="${IBG_DIR:-/home/coral/ibgateway}"
+PROC_PATTERN="${IBG_DIR}/ibgateway"
 
 echo "=========================================="
 echo "IB Gateway 状态检查"
@@ -12,7 +38,7 @@ echo "=========================================="
 echo ""
 
 # 检查进程
-IBG_PIDS=$(pgrep -f "ibgateway" || true)
+IBG_PIDS=$(pgrep -f "${PROC_PATTERN}" || true)
 
 if [ -z "${IBG_PIDS}" ]; then
     echo "❌ IB Gateway 未运行"

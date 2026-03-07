@@ -46,10 +46,10 @@ with col_yf_1:
 with col_yf_2:
     yfinance_lookback = st.number_input(
         "回看天数",
-        min_value=60,
-        max_value=1000,
+        min_value=int(60),
+        max_value=int(1000),
         value=int(yfinance_cfg.get("lookback_days", 252)),
-        step=1,
+        step=int(1),
         disabled=not yfinance_enabled,
     )
 

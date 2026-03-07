@@ -38,7 +38,7 @@ def get_positions():
     settings = get_settings()
     account_id = settings.ibkr_account_id
     host = settings.ibkr_gateway_host
-    port = settings.ibkr_gateway_port
+    port = settings.ibkr_gateway_port_auto
     client_id = settings.ibkr_client_id
 
     config_path = Path("configs/account_dna.yaml")
@@ -46,10 +46,7 @@ def get_positions():
         with open(config_path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         account_cfg = cfg.get("account", {})
-        broker_cfg = account_cfg.get("broker", {}).get("ibkr", {})
         account_id = account_cfg.get("id", account_id)
-        host = broker_cfg.get("gateway_host", host)
-        port = broker_cfg.get("gateway_port", port)
 
     holding_source = "unavailable"
     price_source = "unavailable"

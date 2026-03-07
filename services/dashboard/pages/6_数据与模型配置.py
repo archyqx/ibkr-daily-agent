@@ -4,6 +4,7 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
+from datetime import datetime
 
 import streamlit as st
 import yaml
@@ -29,8 +30,8 @@ openbb_keys = dict(openbb_cfg.get("api_keys", {}))
 ta_cfg = dict(api_services.get("tradingagents", config.get("tradingagents", {})))
 fred_cfg = dict(api_services.get("fred", {}))
 
-tab1, tab2, tab3, tab4 = st.tabs(
-    ["📡 OpenBB", "🤖 TradingAgents", "🏛️ FRED", "💰 成本统计"]
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
+    ["📡 OpenBB", "🤖 TradingAgents", "🏛️ FRED", "💰 成本统计", "📝 高级 YAML"]
 )
 
 with tab1:
@@ -62,9 +63,10 @@ with tab1:
             )
         cache_ttl = st.number_input(
             "缓存 TTL (秒)",
-            min_value=60,
-            max_value=3600,
+            min_value=int(60),
+            max_value=int(3600),
             value=int(openbb_cfg.get("cache_ttl_seconds", 300)),
+            step=int(1),
             disabled=not openbb_enabled,
         )
 
@@ -134,30 +136,114 @@ with tab2:
                 )
 
         st.markdown("**LLM Provider 配置**")
+
+        # Provider 到模型的映射
+        provider_models = {
+            "openai": ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-3.5-turbo"],
+            "anthropic": [
+                "claude-3-5-sonnet-20241022",
+                "claude-3-opus-20240229",
+                "claude-3-sonnet-20240229",
+            ],
+            "google": ["gemini-2.5-flash", "gemini-1.5-pro", "gemini-1.5-flash"],
+            "xai": ["grok-2", "grok-2-mini"],
+            "deepseek": ["deepseek-chat", "deepseek-coder"],
+            "其他": [],  # 手动输入
+        }
+
         col_ta1, col_ta2, col_ta3 = st.columns(3)
+
         with col_ta1:
-            ta_llm_provider = st.selectbox(
-                "llm_provider",
-                ["openai", "anthropic", "google", "xai", "deepseek"],
-                index=["openai", "anthropic", "google", "xai", "deepseek"].index(
+            # 先选择 provider
+            selected_provider = st.selectbox(
+                "LLM Provider",
+                list(provider_models.keys()),
+                index=list(provider_models.keys()).index(
                     str(ta_cfg.get("llm_provider", "openai"))
-                    if str(ta_cfg.get("llm_provider", "openai"))
-                    in {"openai", "anthropic", "google", "xai", "deepseek"}
-                    else "openai"
-                ),
+                )
+                if str(ta_cfg.get("llm_provider", "openai")) in provider_models
+                else 0,
+                key="llm_provider_select",
+                help="选择 LLM 提供商",
             )
+
+            # 根据 provider 显示模型选择
+            available_models = provider_models.get(selected_provider, [])
+
+            if available_models:
+                # 有预设模型的 provider
+                current_model = str(ta_cfg.get("model_hint", ""))
+                model_index = (
+                    available_models.index(current_model)
+                    if current_model in available_models
+                    else 0
+                )
+
+                selected_model = st.selectbox(
+                    "模型",
+                    available_models,
+                    index=model_index,
+                    key="model_select",
+                    help="选择具体模型",
+                )
+            else:
+                # 手动输入模型名称
+                selected_model = st.text_input(
+                    "模型名称",
+                    value=str(ta_cfg.get("model_hint", "")),
+                    placeholder="如：llama-3-70b",
+                    key="model_input",
+                    help="手动输入模型名称",
+                )
+
+            ta_llm_provider = selected_provider
+            ta_model_hint = selected_model
+
         with col_ta2:
             ta_timeout = st.number_input(
                 "超时（秒）",
-                min_value=30,
-                max_value=900,
+                min_value=int(30),
+                max_value=int(900),
                 value=int(ta_cfg.get("timeout_seconds", 240)),
+                step=int(1),
+                help="API 请求超时时间",
             )
+
         with col_ta3:
-            ta_model_hint = st.text_input(
-                "模型提示（可选）",
-                value=str(ta_cfg.get("model_hint", "")),
-            )
+            st.metric("当前 Provider", ta_llm_provider)
+            st.metric("当前模型", ta_model_hint if ta_model_hint else "默认")
+
+        st.markdown("**测试 LLM 连接**")
+        col_test1, col_test2 = st.columns([1, 4])
+
+        with col_test1:
+            if st.button(
+                "🧪 测试当前 Provider", type="secondary", key="test_llm_provider"
+            ):
+                with st.spinner(f"测试 {ta_llm_provider}/{ta_model_hint} ..."):
+                    try:
+                        from libs.tradingagents_adapter.analyzer import (
+                            TradingAgentsAnalyzer,
+                        )
+
+                        analyzer = TradingAgentsAnalyzer(llm_provider=ta_llm_provider)
+                        result = analyzer.analyze(
+                            ticker="AAPL", date=datetime.now().strftime("%Y-%m-%d")
+                        )
+
+                        st.success(
+                            f"✅ 测试成功！\n\n决策：{result.decision}\n置信度：{result.confidence:.0%}"
+                        )
+
+                        with st.expander("查看详细报告"):
+                            st.markdown(result.analysis_report[:500] + "...")
+
+                    except Exception as e:
+                        st.error(f"❌ 测试失败：{e}")
+                        st.info("💡 请检查 LLM Provider 配置和 API Key")
+
+        with col_test2:
+            st.caption("💡 提示：测试将调用真实的 LLM API，可能产生费用")
 
         installed = bool(importlib.util.find_spec("tradingagents"))
         st.metric("安装状态", "已安装 ✅" if installed else "未安装 ❌")
@@ -248,6 +334,51 @@ with tab4:
         st.metric("本月花费", f"${cost_stats.get('month_usd', 0):.2f}")
     with col_cs3:
         st.metric("总请求数", cost_stats.get("total_requests", 0))
+
+with tab5:
+    st.subheader("高级 YAML 编辑")
+    st.caption("直接编辑完整的 account_dna.yaml 配置文件")
+
+    with open(config_path, "r", encoding="utf-8") as f:
+        current_yaml = yaml.safe_load(f) or {}
+
+    yaml_text = st.text_area(
+        "YAML 配置",
+        value=yaml.dump(current_yaml, allow_unicode=True, default_flow_style=False),
+        height=400,
+        help="直接编辑 YAML 配置，保存前会自动校验",
+    )
+
+    col_yaml1, col_yaml2 = st.columns(2)
+    with col_yaml1:
+        if st.button("🧪 校验 YAML", use_container_width=True):
+            try:
+                parsed = yaml.safe_load(yaml_text)
+                if not isinstance(parsed, dict):
+                    st.error("配置根节点必须是对象（YAML map）。")
+                else:
+                    st.success("✅ YAML 格式正确！")
+            except yaml.YAMLError as e:
+                st.error(f"❌ YAML 解析失败：{e}")
+
+    with col_yaml2:
+        if st.button("💾 保存 YAML 配置", use_container_width=True, type="primary"):
+            try:
+                parsed = yaml.safe_load(yaml_text)
+                if not isinstance(parsed, dict):
+                    st.error("配置根节点必须是对象（YAML map）。")
+                else:
+                    config_path.parent.mkdir(parents=True, exist_ok=True)
+                    with open(config_path, "w", encoding="utf-8") as f:
+                        yaml.dump(
+                            parsed, f, allow_unicode=True, default_flow_style=False
+                        )
+                    st.success("✅ YAML 配置已保存！")
+                    st.rerun()
+            except yaml.YAMLError as e:
+                st.error(f"❌ 保存失败：{e}")
+            except Exception as e:
+                st.error(f"❌ 保存失败：{e}")
 
 st.markdown("---")
 

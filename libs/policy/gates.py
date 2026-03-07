@@ -146,6 +146,95 @@ def earnings_within_days(proposal: TradeProposal, days: int = 2) -> Optional[str
     return None
 
 
+def check_topup_frequency_by_asset_class(
+    policy: Policy,
+    proposal: TradeProposal,
+    snapshot: PortfolioSnapshot,
+    last_trades: Optional[List[dict]] = None,
+) -> Optional[str]:
+    """检查补仓频率是否违反资产类别限制。
+
+    Args:
+        policy: 策略配置
+        proposal: 交易提案
+        snapshot: 组合快照
+        last_trades: 历史交易记录（用于频率检查）
+
+    Returns:
+        如果违反限制则返回原因字符串，否则返回 None
+    """
+    from datetime import datetime, timedelta
+
+    topup_rules = policy.pretrade_gate.asset_class_topup_rules
+
+    if not topup_rules or not topup_rules.enabled:
+        return None
+
+    symbol = proposal.symbol
+    asset_group_map = topup_rules.symbol_to_asset_group
+
+    # 获取标的所属资产类别
+    asset_group = asset_group_map.get(symbol)
+    if not asset_group:
+        return None  # 未配置资产类别，跳过检查
+
+    # 找到对应的规则
+    rule = next(
+        (r for r in topup_rules.rules if r.asset_group == asset_group),
+        None,
+    )
+    if not rule:
+        return None  # 无对应规则，跳过检查
+
+    # 如果是卖出操作，不检查补仓频率
+    if proposal.side == "sell":
+        return None
+
+    # 检查历史交易频率
+    if last_trades:
+        now = datetime.now()
+
+        # 检查最小间隔
+        if rule.min_interval_days > 0:
+            for trade in last_trades:
+                if trade.get("symbol") == symbol and trade.get("side") == "buy":
+                    trade_time = trade.get("executed_at")
+                    if isinstance(trade_time, datetime):
+                        days_since = (now - trade_time).days
+                        if days_since < rule.min_interval_days:
+                            return f"{asset_group} 补仓间隔过短：{days_since}天 < {rule.min_interval_days}天"
+
+        # 检查每周次数
+        if rule.max_times_per_week:
+            week_ago = now - timedelta(days=7)
+            weekly_buys = sum(
+                1
+                for trade in last_trades
+                if trade.get("symbol") == symbol
+                and trade.get("side") == "buy"
+                and isinstance(trade.get("executed_at"), datetime)
+                and trade["executed_at"] >= week_ago
+            )
+            if weekly_buys >= rule.max_times_per_week:
+                return f"{asset_group} 每周补仓次数超限：{weekly_buys} >= {rule.max_times_per_week}"
+
+        # 检查每月次数
+        if rule.max_times_per_month:
+            month_ago = now - timedelta(days=30)
+            monthly_buys = sum(
+                1
+                for trade in last_trades
+                if trade.get("symbol") == symbol
+                and trade.get("side") == "buy"
+                and isinstance(trade.get("executed_at"), datetime)
+                and trade["executed_at"] >= month_ago
+            )
+            if monthly_buys >= rule.max_times_per_month:
+                return f"{asset_group} 每月补仓次数超限：{monthly_buys} >= {rule.max_times_per_month}"
+
+    return None
+
+
 def run_pretrade_gate(
     policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot
 ) -> GateResult:
@@ -165,6 +254,9 @@ def run_pretrade_gate(
         "earnings_within_days": earnings_within_days(proposal),
         "check_gross_exposure": check_gross_exposure(policy, snapshot),
         "check_net_exposure": check_net_exposure(policy, snapshot),
+        "check_topup_frequency_by_asset_class": check_topup_frequency_by_asset_class(
+            policy, proposal, snapshot
+        ),
     }
 
     for name, result in checks.items():

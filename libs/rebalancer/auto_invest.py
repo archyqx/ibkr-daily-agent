@@ -11,8 +11,11 @@ import calendar
 from enum import Enum
 from typing import Literal, cast
 from uuid import UUID, uuid4
+import logging
 
 from libs.db import repo as db_repo
+
+logger = logging.getLogger(__name__)
 
 
 class InvestFrequency(str, Enum):
@@ -286,6 +289,94 @@ class AutoInvestPlanner:
             plan.updated_at = datetime.now(timezone.utc)
             self._persist_plan(plan)
         return plan
+
+    def delete_plan(self, plan_id: UUID, force: bool = False) -> bool:
+        """删除定投计划。
+
+        Args:
+            plan_id: 计划 ID
+            force: 是否强制删除（跳过运行中检查）
+
+        Returns:
+            bool: 是否删除成功
+
+        Raises:
+            ValueError: 如果计划正在运行中且未强制删除
+        """
+        plan = self._plans.get(plan_id)
+        if not plan:
+            return False
+
+        # 检查是否是运行中的计划
+        if plan.status == InvestStatus.ACTIVE and not force:
+            raise ValueError(
+                f"计划 '{plan.name}' 正在运行中，删除将导致未执行订单被取消。"
+                f"如需强制删除，请使用 force=True 参数。"
+            )
+
+        # 取消未执行的订单（如果计划正在运行中）
+        if plan.status == InvestStatus.ACTIVE:
+            try:
+                from libs.broker.ibkr_adapter import IBKRAdapter
+                from libs.settings import get_settings
+                
+                settings = get_settings()
+                ibkr = IBKRAdapter(
+                    host=settings.ibkr_gateway_host,
+                    port=settings.ibkr_gateway_port_auto,
+                    client_id=settings.ibkr_client_id,
+                )
+                
+                # 连接 IBKR
+                ibkr.connect()
+                
+                # 获取所有挂单
+                open_orders = ibkr.fetch_open_orders()
+                
+                # 取消与此计划相关的挂单（通过标的匹配）
+                cancelled_count = 0
+                for order in open_orders:
+                    if order.symbol == plan.symbol:
+                        try:
+                            # 将 UUID 转换为字符串
+                            order_id_str = str(order.order_id) if not isinstance(order.order_id, str) else order.order_id
+                            ibkr.cancel_order(order_id_str)
+                            cancelled_count += 1
+                            logger.info(
+                                f"Cancelled order {order.order_id} for plan {plan.name}"
+                            )
+                        except Exception as cancel_error:
+                            logger.warning(
+                                f"Failed to cancel order {order.order_id}: {cancel_error}"
+                            )
+                
+                # 断开连接
+                ibkr.disconnect()
+                
+                if cancelled_count > 0:
+                    logger.info(
+                        f"Cancelled {cancelled_count} open orders for plan {plan.name}"
+                    )
+                    
+            except ImportError:
+                logger.warning(
+                    "IBKR adapter not available, skipping order cancellation"
+                )
+            except Exception as e:
+                logger.warning(f"Failed to cancel open orders: {e}")
+
+        # 从内存中删除
+        del self._plans[plan_id]
+
+        # 从数据库软删除（如果启用）
+        if self._db_enabled:
+            try:
+                db_repo.soft_delete_invest_plan(plan_id)
+                logger.info(f"Plan {plan_id} soft-deleted from database")
+            except Exception as e:
+                logger.warning(f"Database soft-delete failed: {e}")
+
+        return True
 
     def record_execution(
         self,

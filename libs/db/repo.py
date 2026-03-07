@@ -166,7 +166,7 @@ def link_event_evidence(
         return cur.rowcount > 0
 
 
-def insert_gate_evaluation(
+def insert_gate_evaluation_legacy(
     gate_result_id: UUID,
     policy_id: Optional[UUID],
     ts: datetime,
@@ -846,9 +846,6 @@ def insert_alert_event(event: dict[str, object]) -> None:
         conn.commit()
 
 
-def list_alert_events(limit: int = 200) -> List[dict[str, object]]:
-
-
 def insert_gate_evaluation(gate: dict[str, object]) -> None:
     """插入 Gate 评估记录。"""
     with get_connection() as conn:
@@ -871,24 +868,18 @@ def insert_gate_evaluation(gate: dict[str, object]) -> None:
 
 
 def insert_trade_audit(audit: dict[str, object]) -> None:
-    """插入 Post-Trade 审计记录。"""
+    """Insert trade audit record."""
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO trade_audits (
-                    audit_id, order_id, symbol, side, quantity, price,
-                    executed_at, gross_exposure_ok, net_exposure_ok,
-                    position_limit_ok, earnings_window_ok, is_anomaly,
-                    anomaly_reasons, discipline_score, emotion_tag,
-                    rule_violations, scanned_at
+                    audit_id, plan_id, symbol, side, quantity, price, amount_usd,
+                    executed_at, status, error_message, created_at
                 ) VALUES (
-                    %(audit_id)s, %(order_id)s, %(symbol)s, %(side)s,
-                    %(quantity)s, %(price)s, %(executed_at)s,
-                    %(gross_exposure_ok)s, %(net_exposure_ok)s,
-                    %(position_limit_ok)s, %(earnings_window_ok)s,
-                    %(is_anomaly)s, %(anomaly_reasons)s, %(discipline_score)s,
-                    %(emotion_tag)s, %(rule_violations)s, %(scanned_at)s
+                    %(audit_id)s, %(plan_id)s, %(symbol)s, %(side)s, %(quantity)s,
+                    %(price)s, %(amount_usd)s, %(executed_at)s, %(status)s,
+                    %(error_message)s, %(created_at)s
                 )
                 """,
                 audit,
@@ -896,10 +887,153 @@ def insert_trade_audit(audit: dict[str, object]) -> None:
         conn.commit()
 
 
+def soft_delete_invest_plan(plan_id: UUID, deleted_at: Optional[datetime] = None) -> bool:
+    """逻辑删除定投计划（软删除）。
+    
+    Args:
+        plan_id: 计划 ID
+        deleted_at: 删除时间（默认当前时间）
+    
+    Returns:
+        bool: 是否删除成功
+    """
+    if deleted_at is None:
+        deleted_at = datetime.now()
+    
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE invest_plans
+                SET 
+                    status = 'cancelled',
+                    deleted_at = %(deleted_at)s,
+                    updated_at = %(deleted_at)s
+                WHERE plan_id = %(plan_id)s
+                  AND deleted_at IS NULL
+                """,
+                {"plan_id": plan_id, "deleted_at": deleted_at},
+            )
+            conn.commit()
+            return cur.rowcount > 0
+
+
+def insert_nav_record(
+    account_id: str,
+    nav: float,
+    peak_nav: float,
+    drawdown: float,
+    timestamp: Optional[datetime] = None,
+) -> str:
+    """插入净值记录（组合追踪器持久化）。
+    
+    Args:
+        account_id: 账户 ID
+        nav: 当前净值
+        peak_nav: 峰值净值
+        drawdown: 回撤（0~1 体系）
+        timestamp: 时间戳（默认当前时间）
+    
+    Returns:
+        str: 记录 ID
+    """
+    import uuid
+    from datetime import timezone
+    
+    if timestamp is None:
+        timestamp = datetime.now(timezone.utc)
+    
+    record_id = str(uuid.uuid4())
+    
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO nav_records (
+                    record_id, account_id, nav, peak_nav, drawdown, timestamp, created_at
+                ) VALUES (
+                    %(record_id)s, %(account_id)s, %(nav)s, %(peak_nav)s,
+                    %(drawdown)s, %(timestamp)s, %(created_at)s
+                )
+                """,
+                {
+                    "record_id": record_id,
+                    "account_id": account_id,
+                    "nav": nav,
+                    "peak_nav": peak_nav,
+                    "drawdown": drawdown,
+                    "timestamp": timestamp,
+                    "created_at": datetime.now(timezone.utc),
+                },
+            )
+            conn.commit()
+            return record_id
+
+
+def get_latest_nav_record(account_id: str) -> Optional[dict]:
+    """获取最新的净值记录。
+    
+    Args:
+        account_id: 账户 ID
+    
+    Returns:
+        Optional[dict]: 最新记录，不存在则返回 None
+    """
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT record_id, account_id, nav, peak_nav, drawdown, timestamp
+                FROM nav_records
+                WHERE account_id = %(account_id)s
+                ORDER BY timestamp DESC
+                LIMIT 1
+                """,
+                {"account_id": account_id},
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+
+def get_nav_history(
+    account_id: str,
+    days: int = 30,
+    limit: int = 1000,
+) -> List[dict]:
+    """获取净值历史记录。
+    
+    Args:
+        account_id: 账户 ID
+        days: 天数（默认 30 天）
+        limit: 最大记录数（默认 1000）
+    
+    Returns:
+        List[dict]: 历史记录列表
+    """
+    from datetime import timedelta
+    
+    cutoff = datetime.now() - timedelta(days=days)
+    
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT record_id, account_id, nav, peak_nav, drawdown, timestamp
+                FROM nav_records
+                WHERE account_id = %(account_id)s
+                  AND timestamp >= %(cutoff)s
+                ORDER BY timestamp DESC
+                LIMIT %(limit)s
+                """,
+                {"account_id": account_id, "cutoff": cutoff, "limit": limit},
+            )
+            return [dict(row) for row in cur.fetchall()]
+
+
 def get_recent_fills(hours: int = 24) -> List[dict[str, object]]:
     """获取最近 N 小时的成交记录。"""
     with get_connection() as conn:
-        with conn.cursor() as cur:
+        with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
                 SELECT * FROM execution_fills
@@ -908,7 +1042,8 @@ def get_recent_fills(hours: int = 24) -> List[dict[str, object]]:
                 """,
                 (hours,),
             )
-            return cur.fetchall()
+            rows = cur.fetchall()
+            return [dict(row) for row in rows]
 
 
 def list_alert_events(limit: int = 200) -> List[dict[str, object]]:

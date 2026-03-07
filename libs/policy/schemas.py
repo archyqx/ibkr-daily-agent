@@ -62,11 +62,33 @@ class RiskPolicy(BaseModel):
     regime_modes: Dict[str, RegimeMode] = Field(default_factory=dict)
 
 
+class TopupRule(BaseModel):
+    """补仓限制规则 - 按资产类别设置频率和条件。"""
+
+    asset_group: Literal["small_cap", "large_cap", "index", "etf", "crypto"]
+    min_interval_days: int = 7  # 最小间隔天数
+    max_times_per_week: Optional[int] = None  # 每周最多次数
+    max_times_per_month: Optional[int] = None  # 每月最多次数
+    min_deviation_pct: float = 5.0  # 最小偏离百分比才允许补仓
+    max_position_multiple: float = 2.0  # 补仓后最大为原仓位的倍数
+
+
+class AssetClassTopupRules(BaseModel):
+    """资产类别补仓限制规则集合。"""
+
+    enabled: bool = True
+    rules: List[TopupRule] = Field(default_factory=list)
+    symbol_to_asset_group: Dict[
+        str, Literal["small_cap", "large_cap", "index", "etf", "crypto"]
+    ] = Field(default_factory=dict)
+
+
 class PretradeGate(BaseModel):
     required_inputs: List[str] = Field(default_factory=list)
     hard_blocks: List[str] = Field(default_factory=list)
     soft_blocks: List[str] = Field(default_factory=list)
     confirmations: List[str] = Field(default_factory=list)
+    asset_class_topup_rules: Optional[AssetClassTopupRules] = None
 
 
 class ExecutionSizing(BaseModel):
