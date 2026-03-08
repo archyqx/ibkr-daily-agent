@@ -10,7 +10,7 @@ dependencies = [
     "uvicorn[standard]>=0.27.0",
     "streamlit>=1.30.0",
     
-    "psycopg>=3.0.0",
+    "psycopg[binary]>=3.0.0",
     "sqlalchemy>=2.0.0",
     
     # 缓存与任务队列
