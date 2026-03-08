@@ -10,8 +10,7 @@ dependencies = [
     "uvicorn[standard]>=0.27.0",
     "streamlit>=1.30.0",
     
-    # 数据库
-    "psycopg2-binary>=2.9.9",
+    "psycopg>=3.0.0",
     "sqlalchemy>=2.0.0",
     
     # 缓存与任务队列
@@ -35,6 +34,7 @@ dependencies = [
     
     # 配置与序列化
     "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
     "pyyaml>=6.0.0",
     "python-dateutil>=2.8.0",
     
