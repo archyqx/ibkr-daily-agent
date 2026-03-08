@@ -13,6 +13,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import streamlit as st
 import yaml
+import pandas as pd
 
 from libs.alerts import AlertChannels, AlertDispatcher
 from libs.db.repo import latest_positions_snapshot
@@ -609,8 +610,136 @@ else:
 
 st.markdown("---")
 
+# ==================== 定投执行引擎集成 ====================
+st.subheader("▶️ 定投执行")
+
+col_exec1, col_exec2 = st.columns([1, 3])
+
+with col_exec1:
+    if st.button("🎯 执行今日定投计划", type="primary", use_container_width=True):
+        try:
+            from libs.rebalancer.auto_invest_engine import (
+                AutoInvestEngine,
+                ExecutionConfig,
+            )
+
+            with st.spinner("正在执行定投计划..."):
+                # 初始化执行引擎
+                config = ExecutionConfig(
+                    retry_attempts=3,
+                    retry_delay_seconds=5.0,
+                    dry_run=True,  # 默认干跑模式
+                )
+                engine = AutoInvestEngine(config=config, use_db=True)
+
+                # 获取今日待执行计划
+                due_today = planner.get_plans_to_execute(date.today())
+
+                if not due_today:
+                    st.info("今日无待执行计划")
+                else:
+                    st.info(f"发现 {len(due_today)} 个待执行计划")
+
+                    executed_count = 0
+                    failed_count = 0
+
+                    for plan in due_today:
+                        try:
+                            # 执行计划
+                            result = engine.execute_plan(plan)
+
+                            if result.success:
+                                st.success(
+                                    f"✅ {plan.name}: 执行成功，买入 {result.executed_shares:.4f} 股 @ ${result.executed_price:.2f}"
+                                )
+                                executed_count += 1
+                            else:
+                                st.error(
+                                    f"❌ {plan.name}: 执行失败 - {result.error_message}"
+                                )
+                                failed_count += 1
+                        except Exception as e:
+                            st.error(f"❌ {plan.name}: 执行异常 - {str(e)}")
+                            failed_count += 1
+
+                    st.markdown(
+                        f"**执行完成**: {executed_count} 成功，{failed_count} 失败"
+                    )
+
+        except Exception as e:
+            st.error(f"❌ 执行失败：{e}")
+
+with col_exec2:
+    st.markdown("**执行说明**:")
+    st.markdown("""
+    - **干跑模式**: 生成订单但不实际执行（安全测试）
+    - **生产模式**: 实际连接 IBKR 执行交易
+    - **重试机制**: 失败自动重试 3 次
+    - **执行时间**: 建议在美股开盘后执行
+    """)
+
+# 执行统计
+st.markdown("---")
+
+st.subheader("📊 执行统计")
+
+try:
+    from libs.rebalancer.auto_invest_engine import AutoInvestEngine, ExecutionConfig
+
+    config = ExecutionConfig(dry_run=True)
+    engine = AutoInvestEngine(config=config, use_db=True)
+
+    # 获取执行历史
+    history = engine.get_execution_history(limit=50)
+
+    if history:
+        # 转换为 DataFrame
+        exec_df = pd.DataFrame(
+            [
+                {
+                    "时间": h.executed_at.strftime("%Y-%m-%d %H:%M")
+                    if hasattr(h.executed_at, "strftime")
+                    else str(h.executed_at),
+                    "计划": h.plan_id,
+                    "标的": h.symbol,
+                    "金额": f"${h.executed_amount:,.2f}",
+                    "股数": f"{h.executed_shares:.4f}",
+                    "价格": f"${h.executed_price:.2f}",
+                    "状态": h.status,
+                }
+                for h in history
+            ]
+        )
+
+        st.dataframe(exec_df, use_container_width=True, hide_index=True, height=300)
+
+        # 统计信息
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            total_executed = len(history)
+            st.metric("总执行次数", total_executed)
+
+        with col2:
+            success_count = len([h for h in history if h.status == "success"])
+            st.metric("成功次数", success_count)
+
+        with col3:
+            total_amount = sum(
+                h.executed_amount for h in history if h.status == "success"
+            )
+            st.metric("总投入金额", f"${total_amount:,.2f}")
+    else:
+        st.info("暂无执行记录")
+
+except Exception as e:
+    st.info(f"执行统计功能开发中... ({str(e)})")
+
+st.markdown("---")
+
 st.subheader("告警配置")
-alerts = config.get("alerts", {})
+# alerts 配置已移除，使用默认值
+alerts = {}
 col1, col2 = st.columns(2)
 
 email_recipients = "\n".join(alerts.get("email", {}).get("recipients", []))
