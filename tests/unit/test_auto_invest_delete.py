@@ -108,6 +108,7 @@ class TestDeletePlan:
         )
         
         # 删除计划 1
+        self.planner.pause_plan(plan1.plan_id)
         self.planner.delete_plan(plan1.plan_id, force=False)
         
         # 验证计划 2 仍然存在

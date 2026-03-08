@@ -116,10 +116,18 @@ class DisciplineScorer:
             if price_deviation > 0.05:  # 偏差超过 5%
                 score -= 15.0
 
-        # 检查 4: 是否在计划时间内执行
-        planned_time = plan.get("execution_window")
-        if planned_time and trade.get("execution_time") not in planned_time:
-            score -= 10.0
+        # 检查 4: 是否在计划时间窗口内执行
+        planned_window = plan.get("execution_window")
+        if planned_window and len(planned_window) == 2:
+            trade_time = trade.get("execution_time", "")
+            try:
+                # 时间窗口格式：["09:30", "10:30"]
+                start_time, end_time = planned_window
+                # 简单字符串比较（假设格式为 HH:MM）
+                if trade_time < start_time or trade_time > end_time:
+                    score -= 10.0
+            except Exception:
+                pass  # 时间格式错误时不扣分
 
         return max(0.0, min(100.0, score))
 

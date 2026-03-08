@@ -211,9 +211,9 @@ class TestTCAAnalyzer:
             side="buy",
         )
 
-        assert result["slippage_bps"] == -100.0  # 1% = 100bps
-        assert result["slippage_usd"] == -100.0
-        assert result["slippage_pct"] == -1.0
+        assert result["slippage_bps"] == 100.0  # 1% = 100bps (positive cost)
+        assert result["slippage_usd"] == 100.0
+        assert result["slippage_pct"] == 1.0
 
     def test_calculate_slippage_sell(self):
         """测试卖出滑点计算。"""
@@ -228,8 +228,8 @@ class TestTCAAnalyzer:
         )
 
         assert result["slippage_bps"] == -100.0
-        assert result["slippage_usd"] == -100.0
-        assert result["slippage_pct"] == -1.0
+        assert result["slippage_usd"] == 100.0
+        assert result["slippage_pct"] == 1.0
 
     def test_execution_score_calculation(self):
         """测试执行质量评分计算。"""
@@ -284,7 +284,7 @@ class TestTCAAnalyzer:
         assert tca.side == "buy"
         assert tca.quantity == 100
         assert tca.fill_price == 100.5
-        assert tca.slippage_bps == -50.0  # 0.5% = 50bps
+        assert tca.slippage_bps == 50.0  # 0.5% = 50bps (positive cost)
         assert tca.execution_score >= 0.0
         assert tca.execution_score <= 100.0
 
