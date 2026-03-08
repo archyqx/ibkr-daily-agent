@@ -8,6 +8,30 @@ from pathlib import Path
 from datetime import datetime
 
 
+def calculate_max_drawdown(stock_pct, risk_type):
+    """根据股票仓位和风险类型计算合理的最大回撤。
+    
+    逻辑：
+    - 股票历史最大回撤约 50-60%
+    - 根据股票仓位比例计算基础回撤
+    - 根据风险类型调整（保守型风控更好）
+    """
+    # 股票仓位决定基础回撤（股票历史最大回撤约 50-60%）
+    base_drawdown = stock_pct * 0.55
+    
+    # 风险类型调整
+    if "保守" in risk_type:
+        base_drawdown *= 0.7  # 保守型有更好的风控，回撤减少
+    elif "稳健" in risk_type:
+        base_drawdown *= 0.85
+    # 进取/激进型不调整
+    
+    # 转换为百分比范围
+    max_dd = base_drawdown * 100 + 5
+    
+    return f"< {max_dd:.0f}%"
+
+
 def calculate_allocation(goal, risk, preferences, cash_ratio):
     """根据问卷答案动态计算资产配置。"""
 
@@ -86,11 +110,7 @@ def generate_recommendation_v2(
         else "8-10%"
         if "稳健" in risk
         else "12-15%",
-        "max_drawdown": "< 10%"
-        if "保守" in risk
-        else "< 15%"
-        if "稳健" in risk
-        else "< 25%",
+        "max_drawdown": calculate_max_drawdown(allocation["stock"], risk),
     }
 
     rec["details"] = {
