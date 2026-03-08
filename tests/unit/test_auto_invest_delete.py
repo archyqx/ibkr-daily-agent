@@ -90,6 +90,12 @@ class TestDeletePlan:
 
     def test_delete_plan_preserves_other_plans(self):
         """测试删除计划不影响其他计划。"""
+        # 清理所有现有计划（避免其他测试的影响）
+        all_plans = self.planner.list_plans()
+        for plan in all_plans:
+            self.planner.pause_plan(plan.plan_id)
+            self.planner.delete_plan(plan.plan_id, force=True)
+        
         # 创建多个计划
         plan1 = self.planner.create_plan(
             name="计划 1",

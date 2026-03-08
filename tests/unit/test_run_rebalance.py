@@ -15,7 +15,7 @@ def test_run_rebalance_parser_defaults():
     """默认参数值正确。"""
     parser = build_parser()
     args = cast(ParsedArgs, cast(object, parser.parse_args([])))
-    assert args.account_id == "paper-001"
+    assert args.account_id is None  # 默认从.env 读取
     assert args.config == "configs/rebalancer.yaml"
     assert args.dry_run is False
 

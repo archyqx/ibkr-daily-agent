@@ -34,7 +34,7 @@ class TestAutoInvestEngine:
         """测试执行配置默认值。"""
         config = ExecutionConfig()
 
-        assert config.order_type.value == "MKT"
+        assert config.order_type.value == "LMT"  # 限价单更安全
         assert config.time_in_force.value == "DAY"
         assert config.max_slippage_pct == 2.0
         assert config.retry_attempts == 3
@@ -84,7 +84,7 @@ class TestRebalanceEngine:
         engine = RebalanceEngine(config=config, use_db=False)
 
         assert engine.config.dry_run is True
-        assert engine.config.rebalance_threshold_pct == 5.0
+        assert engine.config.rebalance_threshold == 0.05  # 0~1 体系
 
     def test_calculate_target_weights(self):
         """测试目标权重计算。"""
@@ -125,7 +125,7 @@ class TestRebalanceEngine:
 
     def test_generate_rebalance_trades_with_threshold(self):
         """测试调仓交易生成（带阈值过滤）。"""
-        config = RebalanceConfig(dry_run=True, rebalance_threshold_pct=5.0)
+        config = RebalanceConfig(dry_run=True, rebalance_threshold=0.05)
         engine = RebalanceEngine(config=config, use_db=False)
 
         from libs.rebalancer.rebalance_engine import TargetWeight
