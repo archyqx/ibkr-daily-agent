@@ -157,6 +157,23 @@ display_df["overall_score_display"] = display_df["overall_score"].apply(
 )
 
 
+# 合规状态详细显示
+def format_compliance(row):
+    """格式化合规状态，显示详细信息。"""
+    if row.get("compliance_passed", True):
+        return "✅ 通过"
+    else:
+        # 获取违规详情
+        violations = row.get("compliance_violations", [])
+        if violations:
+            return f"❌ 违规 ({len(violations)}项)"
+        else:
+            return "❌ 未通过"
+
+
+display_df["合规详情"] = display_df.apply(format_compliance, axis=1)
+
+
 # 使用样式（在格式化前应用）
 def color_score(val):
     try:
@@ -168,6 +185,16 @@ def color_score(val):
         else:
             return "color: red; font-weight: bold"
     except (ValueError, TypeError):
+        return ""
+
+
+def color_compliance(val):
+    """合规状态颜色。"""
+    if "✅" in val:
+        return "color: green; font-weight: bold"
+    elif "❌" in val:
+        return "color: red; font-weight: bold"
+    else:
         return ""
 
 
@@ -184,16 +211,119 @@ display_df = display_df.rename(
         "filled_amount": "成交金额",
         "slippage_pct": "滑点",
         "slippage_quality": "滑点质量",
-        "compliance_passed": "合规",
+        "compliance_passed": "合规状态",
         "overall_score": "评分",
     }
 )
 
-# 应用样式（在重命名后）
-styled_display = display_df.style.applymap(color_score, subset=["评分"])
+# 添加合规详情列
+display_df["合规详情"] = display_df.apply(format_compliance, axis=1)
+
+# 选择显示列
+display_cols = [
+    "时间",
+    "标的",
+    "方向",
+    "数量",
+    "限价",
+    "成交价",
+    "滑点",
+    "滑点质量",
+    "合规详情",
+    "评分",
+]
+
+# 应用样式
+styled_display = (
+    display_df[display_cols]
+    .style.applymap(color_score, subset=["评分"])
+    .applymap(color_compliance, subset=["合规详情"])
+)
 
 # 显示数据
 st.dataframe(styled_display, use_container_width=True, height=400)
+
+# 详情查看功能
+st.markdown("")
+if st.button("🔍 查看详情", key="view_audit_details"):
+    selected_idx = st.selectbox(
+        "选择交易记录",
+        options=range(len(audit_df)),
+        format_func=lambda x: (
+            f"{audit_df.iloc[x]['symbol']} {audit_df.iloc[x]['side']} @ ${audit_df.iloc[x]['filled_price']:.2f} ({audit_df.iloc[x]['timestamp'].strftime('%Y-%m-%d %H:%M')})"
+        ),
+    )
+
+    if selected_idx is not None:
+        trade = audit_df.iloc[selected_idx]
+
+        # 完整审计详情
+        with st.expander("📊 完整审计详情", expanded=True):
+            col1, col2, col3 = st.columns(3)
+
+            with col1:
+                st.markdown("**基本信息**")
+                st.write(f"- 时间：{trade['timestamp'].strftime('%Y-%m-%d %H:%M:%S')}")
+                st.write(f"- 标的：{trade['symbol']}")
+                st.write(f"- 方向：{trade['side']}")
+                st.write(f"- 数量：{trade['quantity']}股")
+                st.write(f"- 限价：${trade['limit_price']:.2f}")
+
+            with col2:
+                st.markdown("**执行信息**")
+                st.write(f"- 成交价：${trade['filled_price']:.2f}")
+                st.write(f"- 成交金额：${trade['filled_amount']:,.2f}")
+                st.write(f"- 滑点：{trade['slippage_pct'] * 100:.2f}%")
+                st.write(f"- 滑点质量：{trade['slippage_quality']}")
+
+            with col3:
+                st.markdown("**审计评分**")
+                st.write(f"- 综合评分：{trade['overall_score']:.0f}/100")
+                st.write(
+                    f"- 合规状态：{'✅ 通过' if trade['compliance_passed'] else '❌ 未通过'}"
+                )
+
+            st.markdown("---")
+
+            # 合规详情
+            st.markdown("**合规模块详情**")
+            if trade.get("compliance_passed", True):
+                st.success("✅ 所有 DNA 合规检查通过")
+            else:
+                st.error("❌ 存在合规违规")
+                violations = trade.get("compliance_violations", [])
+                if violations:
+                    for i, violation in enumerate(violations, 1):
+                        st.error(f"**违规 {i}**: {violation}")
+
+            # 滑点分析
+            st.markdown("**滑点分析**")
+            if trade["slippage_quality"] == "excellent":
+                st.success(f"✅ 优秀滑点：{trade['slippage_pct'] * 100:.2f}%")
+            elif trade["slippage_quality"] == "good":
+                st.info(f"✅ 良好滑点：{trade['slippage_pct'] * 100:.2f}%")
+            else:
+                st.warning(f"⚠️ 较差滑点：{trade['slippage_pct'] * 100:.2f}%")
+
+            # 原始数据
+            with st.expander("📄 原始审计数据"):
+                st.json(trade.to_dict())
+
+# 指标解释
+with st.expander("❓ 指标说明", expanded=False):
+    st.markdown("""
+**时间**: 交易执行时间  
+**标的**: 交易标的代码  
+**方向**: 买入 (buy) / 卖出 (sell)  
+**数量**: 交易股数  
+**限价**: 委托限价 (USD)  
+**成交价**: 实际成交价格 (USD)  
+**成交金额**: 成交总金额 (数量 × 成交价)  
+**滑点**: 实际成交价与预期价的偏差百分比  
+**滑点质量**: 滑点评价（✅ 优秀 / ⚠️ 一般 / ❌ 较差）  
+**合规**: DNA 合规检查是否通过  
+**评分**: 综合评分 (0-100，基于滑点、合规、执行效率等)
+""")
 
 st.markdown("---")
 
@@ -204,28 +334,84 @@ if (audit_df["overall_score"] < 75).any():
     problem_trades = audit_df[audit_df["overall_score"] < 75]
 
     for idx, row in problem_trades.iterrows():
-        with st.expander(
-            f"{row['symbol']} {row['side']} - 评分{row['overall_score']:.0f}"
-        ):
-            col1, col2 = st.columns(2)
-            with col1:
-                st.markdown(f"""
-                **基本信息**
-                - 时间：{row["timestamp"].strftime("%Y-%m-%d %H:%M")}
-                - 标的：{row["symbol"]}
-                - 方向：{row["side"]}
-                - 数量：{row["quantity"]}股
-                """)
-            with col2:
-                st.markdown(f"""
-                **执行质量**
-                - 限价：${row["limit_price"]:.2f}
-                - 成交价：${row["filled_price"]:.2f}
-                - 滑点：{row["slippage_pct"]:.2f}%
-                - 质量：{row["slippage_quality"]}
-                """)
+        # 根据问题严重程度选择 emoji
+        severity_emoji = (
+            "🔴"
+            if row["overall_score"] < 50
+            else "🟠"
+            if row["overall_score"] < 65
+            else "🟡"
+        )
 
-            st.warning(f"⚠️ 评分低于 75，需要审查")
+        with st.expander(
+            f"{severity_emoji} {row['symbol']} {row['side']} - 评分{row['overall_score']:.0f} ({row['timestamp'].strftime('%Y-%m-%d %H:%M')})"
+        ):
+            col1, col2, col3 = st.columns(3)
+
+            with col1:
+                st.markdown("**基本信息**")
+                st.write(f"- 时间：{row['timestamp'].strftime('%Y-%m-%d %H:%M:%S')}")
+                st.write(f"- 标的：{row['symbol']}")
+                st.write(f"- 方向：{row['side']}")
+                st.write(f"- 数量：{row['quantity']}股")
+
+            with col2:
+                st.markdown("**执行信息**")
+                st.write(f"- 限价：${row['limit_price']:.2f}")
+                st.write(f"- 成交价：${row['filled_price']:.2f}")
+                st.write(f"- 成交金额：${row['filled_amount']:,.2f}")
+
+            with col3:
+                st.markdown("**审计结果**")
+                st.write(f"- 滑点：{row['slippage_pct'] * 100:.2f}%")
+                st.write(f"- 滑点质量：{row['slippage_quality']}")
+                st.write(f"- 综合评分：{row['overall_score']:.0f}/100")
+
+            st.markdown("---")
+
+            # 问题详情
+            st.markdown("**问题分析**")
+
+            # 合规问题
+            if not row.get("compliance_passed", True):
+                st.error("**❌ 合规违规**")
+                violations = row.get("compliance_violations", [])
+                if violations:
+                    for i, violation in enumerate(violations, 1):
+                        st.error(f"**违规 {i}**: {violation}")
+                else:
+                    st.error("- DNA 合规检查未通过（具体原因未记录）")
+
+            # 滑点问题
+            if row["slippage_quality"] == "poor":
+                st.warning(f"**⚠️ 滑点较差**: {row['slippage_pct'] * 100:.2f}%")
+            elif row["slippage_quality"] == "fair":
+                st.info(f"**ℹ️ 滑点一般**: {row['slippage_pct'] * 100:.2f}%")
+
+            # 评分问题
+            if row["overall_score"] < 50:
+                st.error(f"**🔴 严重问题**: 综合评分低于 50 分")
+            elif row["overall_score"] < 65:
+                st.warning(f"**🟠 中度问题**: 综合评分低于 65 分")
+            else:
+                st.info(f"**🟡 轻微问题**: 综合评分低于 75 分")
+
+            # 改进建议
+            st.markdown("**改进建议**")
+            suggestions = []
+
+            if not row.get("compliance_passed", True):
+                suggestions.append("- 检查 DNA 合规规则，确保下次交易符合账户约束")
+
+            if row["slippage_quality"] in ["poor", "fair"]:
+                suggestions.append("- 考虑使用限价单而非市价单，减少滑点损失")
+                suggestions.append("- 避免在流动性低的时间段交易")
+
+            if row["overall_score"] < 65:
+                suggestions.append("- 综合评估交易执行质量，优化交易策略")
+
+            for suggestion in suggestions:
+                st.info(suggestion)
 
 st.markdown("---")
 
