@@ -91,19 +91,27 @@ class TestRebalanceEngine:
         config = RebalanceConfig(dry_run=True)
         engine = RebalanceEngine(config=config, use_db=False)
 
-        # 模拟持仓
+        # 模拟持仓（使用完整的 PositionSnapshot）
         from libs.schemas.broker import PositionSnapshot
 
         portfolio = [
             PositionSnapshot(
+                pos_id=uuid4(),
+                account_id="test-account",
+                ts=datetime.now(timezone.utc),
                 symbol="AAPL",
                 quantity=100,
                 market_value=15000.0,
+                asset_class="equity",
             ),
             PositionSnapshot(
+                pos_id=uuid4(),
+                account_id="test-account",
+                ts=datetime.now(timezone.utc),
                 symbol="GOOGL",
                 quantity=50,
                 market_value=7500.0,
+                asset_class="equity",
             ),
         ]
         nav = 100000.0
@@ -125,18 +133,18 @@ class TestRebalanceEngine:
 
     def test_generate_rebalance_trades_with_threshold(self):
         """测试调仓交易生成（带阈值过滤）。"""
-        config = RebalanceConfig(dry_run=True, rebalance_threshold=0.05)
+        config = RebalanceConfig(dry_run=True, rebalance_threshold=0.05)  # 5% 阈值
         engine = RebalanceEngine(config=config, use_db=False)
 
         from libs.rebalancer.rebalance_engine import TargetWeight
 
-        # 创建目标权重
+        # 创建目标权重（使用 0~1 体系）
         targets = [
             TargetWeight(
                 symbol="AAPL",
-                target_pct=20.0,
-                current_pct=10.0,
-                deviation=10.0,  # 超过阈值
+                target_pct=0.20,  # 0~1 体系
+                current_pct=0.10,
+                deviation=0.10,  # 10% 超过 5% 阈值
                 target_value=20000.0,
                 current_value=10000.0,
                 trade_value=10000.0,
@@ -144,9 +152,9 @@ class TestRebalanceEngine:
             ),
             TargetWeight(
                 symbol="GOOGL",
-                target_pct=10.0,
-                current_pct=8.0,
-                deviation=2.0,  # 低于阈值，应被过滤
+                target_pct=0.10,
+                current_pct=0.08,
+                deviation=0.02,  # 2% 低于 5% 阈值，应被过滤
                 target_value=10000.0,
                 current_value=8000.0,
                 trade_value=2000.0,
@@ -169,9 +177,13 @@ class TestRebalanceEngine:
 
         portfolio = [
             PositionSnapshot(
+                pos_id=uuid4(),
+                account_id="test-account",
+                ts=datetime.now(timezone.utc),
                 symbol="AAPL",
                 quantity=100,
                 market_value=15000.0,
+                asset_class="equity",
             ),
         ]
         nav = 100000.0
