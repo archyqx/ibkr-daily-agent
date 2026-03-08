@@ -156,11 +156,16 @@ def check_tradingagents_connection() -> HealthStatus:
 
 
 def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthStatus:
-    """检查 Redis 连接状态。"""
+    """检查 Redis 连接状态（包括内存使用）。"""
     start = datetime.now(timezone.utc)
     try:
         r = redis.Redis(host=host, port=port, socket_connect_timeout=2)
         r.ping()
+
+        # 获取内存使用信息
+        info = r.info("memory")
+        used_memory = info.get("used_memory_human", "N/A")
+        used_memory_peak = info.get("used_memory_peak_human", "N/A")
 
         end = datetime.now(timezone.utc)
         latency = (end - start).total_seconds() * 1000
@@ -169,7 +174,7 @@ def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthS
             name="Redis Cache",
             status="healthy",
             latency_ms=latency,
-            message=f"Connected to {host}:{port}",
+            message=f"Connected to {host}:{port} | Memory: {used_memory} (Peak: {used_memory_peak})",
             last_checked=end,
         )
     except Exception as e:
@@ -184,15 +189,24 @@ def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthS
 
 
 def check_postgres_connection() -> HealthStatus:
-    """检查 PostgreSQL 连接状态。"""
+    """检查 PostgreSQL 连接状态（包括连接数）。"""
     start = datetime.now(timezone.utc)
     try:
         from libs.db.connection import get_connection
 
         with get_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT 1")
-                cur.fetchone()
+                # 检查连接并获取活跃连接数
+                cur.execute("""
+                    SELECT 
+                        COUNT(*) as total_connections,
+                        COUNT(*) FILTER (WHERE state = 'active') as active_connections
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                """)
+                row = cur.fetchone()
+                total_connections = row[0] if row else 0
+                active_connections = row[1] if row else 0
 
         end = datetime.now(timezone.utc)
         latency = (end - start).total_seconds() * 1000
@@ -201,8 +215,9 @@ def check_postgres_connection() -> HealthStatus:
             name="PostgreSQL",
             status="healthy",
             latency_ms=latency,
-            message="Database connected",
+            message=f"Connected ({active_connections}/{total_connections} active)",
             last_checked=end,
+            # 额外信息（通过 message 传递）
         )
     except Exception as e:
         end = datetime.now(timezone.utc)
