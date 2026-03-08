@@ -108,9 +108,7 @@ class ScheduledTaskExecutor:
             replace_existing=True,
         )
 
-        logger.info(
-            f"Added cron job {job.id}: {name or func.__name__} ({cron_expression})"
-        )
+        logger.info(f"Added cron job {job.id}: {name or func.__name__} ({cron_expression})")
         return job.id
 
     def remove_job(self, job_id: str) -> bool:
@@ -147,13 +145,20 @@ class ScheduledTaskExecutor:
         """列出所有任务。"""
         jobs = []
         for job in self.scheduler.get_jobs():
+            next_run_time_str = None
+            try:
+                if hasattr(job, "next_run_time") and job.next_run_time:
+                    next_run_time_str = job.next_run_time.isoformat()
+                else:
+                    next_run_time_str = None
+            except:
+                next_run_time_str = None
+
             jobs.append(
                 {
                     "id": job.id,
                     "name": job.name,
-                    "next_run_time": job.next_run_time.isoformat()
-                    if job.next_run_time
-                    else None,
+                    "next_run_time": next_run_time_str,
                     "trigger": str(job.trigger),
                 }
             )
@@ -329,8 +334,7 @@ def run_auto_invest() -> None:
         )
 
         logger.info(
-            f"Auto invest completed: {len(executed)}/{len(pending)} success, "
-            f"{len(failed)} failed"
+            f"Auto invest completed: {len(executed)}/{len(pending)} success, {len(failed)} failed"
         )
 
     except Exception as e:
