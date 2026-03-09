@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -11,15 +11,15 @@ class TCAMetrics(BaseModel):
     tca_id: UUID
     intent_id: UUID
     ts: datetime
-    signal_price: Optional[float] = None
-    decision_price: Optional[float] = None
-    arrival_price: Optional[float] = None
-    mid_price: Optional[float] = None
-    vwap_price: Optional[float] = None
+    signal_price: float | None = None
+    decision_price: float | None = None
+    arrival_price: float | None = None
+    mid_price: float | None = None
+    vwap_price: float | None = None
     benchmark_type: Literal["mid", "vwap", "close", "open", "custom"]
-    slippage_bps: Optional[float] = Field(default=None, ge=-10000, le=10000)
-    implementation_shortfall_bps: Optional[float] = Field(default=None, ge=-10000, le=10000)
-    notes: Optional[str] = None
+    slippage_bps: float | None = Field(default=None, ge=-10000, le=10000)
+    implementation_shortfall_bps: float | None = Field(default=None, ge=-10000, le=10000)
+    notes: str | None = None
 
     @field_validator("ts")
     @classmethod

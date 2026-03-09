@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Optional
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from libs.schemas.broker import (
@@ -57,17 +57,17 @@ class IBKRAdapter:
         max_reconnect_attempts: int = 3,
         reconnect_delay: float = 5.0,
         expected_mode: str = "paper",  # paper 或 live
-        account_whitelist: Optional[list[str]] = None,
+        account_whitelist: list[str] | None = None,
     ) -> None:
         self.host: str = host
         self.port: int = port
         self.client_id: int = client_id
         self.expected_mode: str = expected_mode
-        self.account_whitelist: Optional[list[str]] = account_whitelist
+        self.account_whitelist: list[str] | None = account_whitelist
         self._connected: bool = False
         self._ib: Any = None
-        self._account_id: Optional[str] = None
-        self._actual_mode: Optional[str] = None
+        self._account_id: str | None = None
+        self._actual_mode: str | None = None
         self._auto_reconnect: bool = auto_reconnect
         self._max_reconnect_attempts: int = max_reconnect_attempts
         self._reconnect_delay: float = reconnect_delay
@@ -158,7 +158,7 @@ class IBKRAdapter:
         return AccountSnapshot(
             snapshot_id=uuid4(),
             account_id=account,
-            ts=datetime.now(timezone.utc),
+            ts=datetime.now(UTC),
             base_currency=data.get("Currency", "USD"),
             net_liquidation=float(data.get("NetLiquidation", 0)),
             total_cash=float(data.get("CashBalance", 0)),
@@ -190,7 +190,7 @@ class IBKRAdapter:
                 PositionSnapshot(
                     pos_id=uuid4(),
                     account_id=account_id or self._account_id or "unknown",
-                    ts=datetime.now(timezone.utc),
+                    ts=datetime.now(UTC),
                     symbol=pos.contract.symbol,
                     conid=pos.contract.conId,
                     asset_class=pos.contract.secType,
@@ -224,7 +224,7 @@ class IBKRAdapter:
                 OrderSnapshot(
                     order_id=uuid4(),
                     account_id=account_id or self._account_id or "unknown",
-                    ts=datetime.now(timezone.utc),
+                    ts=datetime.now(UTC),
                     broker_order_id=str(trade.order.orderId) if trade.order else None,
                     symbol=trade.contract.symbol,
                     side=trade.order.action.lower(),
@@ -292,7 +292,7 @@ class IBKRAdapter:
                 MarketDataMeta(
                     id=uuid4(),
                     symbol=symbol,
-                    ts=datetime.now(timezone.utc),
+                    ts=datetime.now(UTC),
                     is_realtime=True,
                     is_delayed=False,
                     delayed_seconds=None,
@@ -331,7 +331,7 @@ class IBKRAdapter:
         return OrderSnapshot(
             order_id=uuid4(),
             account_id=self._account_id or "unknown",
-            ts=datetime.now(timezone.utc),
+            ts=datetime.now(UTC),
             broker_order_id=str(order.orderId),
             symbol=symbol,
             side=side.lower(),
@@ -367,7 +367,7 @@ class IBKRAdapter:
         return OrderSnapshot(
             order_id=uuid4(),
             account_id=self._account_id or "unknown",
-            ts=datetime.now(timezone.utc),
+            ts=datetime.now(UTC),
             broker_order_id=broker_order_id,
             symbol=target_trade.contract.symbol if target_trade.contract else "unknown",
             side=target_trade.order.action.lower() if target_trade.order else "unknown",
@@ -391,7 +391,7 @@ class IBKRAdapter:
                 return OrderSnapshot(
                     order_id=uuid4(),
                     account_id=self._account_id or "unknown",
-                    ts=datetime.now(timezone.utc),
+                    ts=datetime.now(UTC),
                     broker_order_id=broker_order_id,
                     symbol=trade.contract.symbol if trade.contract else "unknown",
                     side=trade.order.action.lower() if trade.order else "unknown",

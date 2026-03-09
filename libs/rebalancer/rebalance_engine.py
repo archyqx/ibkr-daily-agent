@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from libs.broker.ibkr_adapter import IBKRAdapter, IBKROrderError, IBKRValidationError
-from libs.db import repo as db_repo
 from libs.schemas.broker import PositionSnapshot
 
 logger = logging.getLogger(__name__)
@@ -75,9 +74,9 @@ class RebalancePlan:
     total_turnover: float = 0.0  # 总成交额
 
     # 时间戳
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    started_at: Optional[datetime] = None
-    completed_at: Optional[datetime] = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 @dataclass
@@ -98,14 +97,14 @@ class RebalanceEngine:
 
     def __init__(
         self,
-        ibkr_adapter: Optional[IBKRAdapter] = None,
-        config: Optional[RebalanceConfig] = None,
+        ibkr_adapter: IBKRAdapter | None = None,
+        config: RebalanceConfig | None = None,
         use_db: bool = True,
     ):
         self.ibkr = ibkr_adapter
         self.config = config or RebalanceConfig()
         self._use_db = use_db
-        self._current_plan: Optional[RebalancePlan] = None
+        self._current_plan: RebalancePlan | None = None
 
     def calculate_target_weights(
         self,
@@ -259,7 +258,7 @@ class RebalanceEngine:
         logger.info(f"开始执行调仓计划：{plan.plan_id}")
 
         plan.status = RebalanceStatus.EXECUTING
-        plan.started_at = datetime.now(timezone.utc)
+        plan.started_at = datetime.now(UTC)
 
         if not self.ibkr:
             plan.status = RebalanceStatus.FAILED
@@ -295,7 +294,7 @@ class RebalanceEngine:
         else:
             plan.status = RebalanceStatus.FAILED
 
-        plan.completed_at = datetime.now(timezone.utc)
+        plan.completed_at = datetime.now(UTC)
 
         # 持久化
         if self._use_db:
@@ -419,7 +418,7 @@ class RebalanceEngine:
         # TODO: 实现数据库持久化
         pass
 
-    def get_current_plan(self) -> Optional[RebalancePlan]:
+    def get_current_plan(self) -> RebalancePlan | None:
         """获取当前调仓计划。"""
         return self._current_plan
 

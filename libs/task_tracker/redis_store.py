@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import json
-import pickle
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
-from typing import Any, Optional
-from uuid import UUID, uuid4
+from datetime import UTC, datetime
+from uuid import uuid4
 
 try:
     import redis
@@ -27,18 +25,18 @@ class TaskInfo:
     status: str  # pending, running, completed, failed, cancelled
 
     # 任务参数
-    symbol: Optional[str] = None
-    account_type: Optional[str] = None
-    account_id: Optional[str] = None
+    symbol: str | None = None
+    account_type: str | None = None
+    account_id: str | None = None
 
     # 运行时信息
-    started_at: Optional[str] = None
-    completed_at: Optional[str] = None
+    started_at: str | None = None
+    completed_at: str | None = None
     progress_pct: float = 0.0
 
     # 结果摘要
-    result_summary: Optional[dict] = None
-    error_message: Optional[str] = None
+    result_summary: dict | None = None
+    error_message: str | None = None
 
     # 审计
     triggered_by: str = "system"  # user/system/manual
@@ -57,7 +55,7 @@ class RedisTaskStore:
     TASK_HISTORY_KEY = "ibkr:task_history"
 
     def __init__(self):
-        self._redis: Optional[redis.Redis] = None
+        self._redis: redis.Redis | None = None
         self._connect()
 
     def _connect(self) -> None:
@@ -107,9 +105,9 @@ class RedisTaskStore:
     def create_task(
         self,
         task_type: str,
-        symbol: Optional[str] = None,
-        account_type: Optional[str] = None,
-        account_id: Optional[str] = None,
+        symbol: str | None = None,
+        account_type: str | None = None,
+        account_id: str | None = None,
         triggered_by: str = "system",
     ) -> TaskInfo:
         """创建新任务。"""
@@ -121,7 +119,7 @@ class RedisTaskStore:
             symbol=symbol,
             account_type=account_type,
             account_id=account_id,
-            started_at=datetime.now(timezone.utc).isoformat(),
+            started_at=datetime.now(UTC).isoformat(),
             triggered_by=triggered_by,
         )
 
@@ -136,12 +134,12 @@ class RedisTaskStore:
     def update_task(
         self,
         task_id: str,
-        status: Optional[str] = None,
-        progress_pct: Optional[float] = None,
-        result_summary: Optional[dict] = None,
-        error_message: Optional[str] = None,
-        llm_providers_used: Optional[list[str]] = None,
-    ) -> Optional[TaskInfo]:
+        status: str | None = None,
+        progress_pct: float | None = None,
+        result_summary: dict | None = None,
+        error_message: str | None = None,
+        llm_providers_used: list[str] | None = None,
+    ) -> TaskInfo | None:
         """更新任务状态。"""
         task = self.get_task(task_id)
         if not task:
@@ -150,7 +148,7 @@ class RedisTaskStore:
         if status:
             task.status = status
             if status in ("completed", "failed", "cancelled"):
-                task.completed_at = datetime.now(timezone.utc).isoformat()
+                task.completed_at = datetime.now(UTC).isoformat()
 
         if progress_pct is not None:
             task.progress_pct = progress_pct
@@ -177,7 +175,7 @@ class RedisTaskStore:
 
         return task
 
-    def get_task(self, task_id: str) -> Optional[TaskInfo]:
+    def get_task(self, task_id: str) -> TaskInfo | None:
         """获取单个任务。"""
         with self._connection() as r:
             if not r:

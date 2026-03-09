@@ -1,8 +1,9 @@
 # pyright: reportMissingImports=false
 
 import sys
-from pathlib import Path
 from datetime import datetime, timedelta
+from pathlib import Path
+
 import yaml
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -19,7 +20,7 @@ st.markdown("---")
 # 读取配置
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
 else:
     config = {}

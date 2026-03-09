@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import List
+from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
 from libs.data_services_domain.contracts import ParsedResult
+from libs.data_services_domain.credibility import infer_cred_tier
 from libs.data_services_domain.dedup import build_dedup_key, normalize_title
 from libs.data_services_domain.parsing.base import SourceAdapter
-from libs.data_services_domain.credibility import infer_cred_tier
 from libs.schemas import Event, Evidence
 
 
@@ -18,23 +17,23 @@ class RSSAdapter(SourceAdapter):
     def __init__(self, source_name: str = "rss"):
         self.source_name = source_name
 
-    def fetch(self) -> List[dict]:
+    def fetch(self) -> list[dict]:
         # Placeholder: external fetch disabled by default
         return []
 
-    def parse(self, raw_items: List[dict]) -> List[ParsedResult]:
+    def parse(self, raw_items: list[dict]) -> list[ParsedResult]:
         """
         Expects items shaped like:
         {"title": "...", "link": "...", "published": "...", "summary": "...", "tickers": [...], "source_type": "..."}
         """
-        parsed: List[ParsedResult] = []
+        parsed: list[ParsedResult] = []
         for item in raw_items:
             title = item.get("title", "")
             url = item.get("link", "")
             canonical_url = canonicalize_url(url) if url else None
             published_at = self._parse_dt(item.get("published"))
-            event_time = published_at or datetime.now(timezone.utc)
-            ingested_at = datetime.now(timezone.utc)
+            event_time = published_at or datetime.now(UTC)
+            ingested_at = datetime.now(UTC)
             dedup_key = build_dedup_key(
                 title,
                 canonical_url,

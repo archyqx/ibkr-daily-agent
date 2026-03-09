@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import List, Literal, Optional
+from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _coerce_dt(v):
@@ -23,7 +23,7 @@ def _coerce_dt(v):
     if not isinstance(v, datetime):
         raise TypeError("timestamp must be datetime or ISO string")
     if v.tzinfo is None or v.tzinfo.utcoffset(v) is None:
-        v = v.replace(tzinfo=timezone.utc)
+        v = v.replace(tzinfo=UTC)
     return v
 
 
@@ -40,18 +40,18 @@ class Event(BaseModel):
     ingested_at: datetime = Field(default_factory=_utc_now)
 
     title: str
-    summary: Optional[str] = None
-    content_text: Optional[str] = None
-    language: Optional[str] = None
-    country: Optional[str] = None
-    tickers: List[str] = Field(default_factory=list)
+    summary: str | None = None
+    content_text: str | None = None
+    language: str | None = None
+    country: str | None = None
+    tickers: list[str] = Field(default_factory=list)
     asset_class: Literal["stock", "etf", "index", "crypto", "rate", "macro", "other"]
     event_type: str
     severity: int = Field(ge=0, le=100)
     dedup_key: str
-    canonical_url: Optional[HttpUrl] = None
+    canonical_url: HttpUrl | None = None
     source_primary: str
-    raw_ref: Optional[str] = None
+    raw_ref: str | None = None
 
     @field_validator("event_time", "occurred_at", "ingested_at", mode="before")
     @classmethod

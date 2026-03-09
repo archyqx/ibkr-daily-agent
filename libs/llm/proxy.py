@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import subprocess
 
+from pydantic import TypeAdapter
+
 from libs.llm.schemas import LLMRequest, LLMResponse
 from libs.tradingagents_adapter.llm_providers import LLMProviderConfig
-from pydantic import TypeAdapter
 
 
 class CLIProxyClient:

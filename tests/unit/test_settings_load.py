@@ -1,4 +1,3 @@
-import os
 
 from libs.settings import get_settings
 

@@ -1,14 +1,13 @@
 # tools/ingest_full_smoke.py
-import os
-import json
 import copy
+import json
+import os
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-import requests
 import psycopg2
+import requests
 from psycopg2.extras import RealDictCursor
-
 
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8001")
 ENDPOINT = f"{BASE_URL}/ingest/rss-json"
@@ -20,7 +19,7 @@ PG_DSN = os.getenv(
     "PG_DSN",
     "postgresql://root:root@127.0.0.1:5432/ibkr_agent",
 )
- 
+
 def assert_items_out_semantics(resp: dict, expected_n: int):
     items_out = resp.get("items_out")
     if items_out is None:
@@ -46,15 +45,15 @@ def assert_items_out_semantics(resp: dict, expected_n: int):
 
 
 
-def load_items() -> List[Dict[str, Any]]:
-    with open(SAMPLE_PATH, "r", encoding="utf-8") as f:
+def load_items() -> list[dict[str, Any]]:
+    with open(SAMPLE_PATH, encoding="utf-8") as f:
         data = json.load(f)
     if isinstance(data, list):
         return data
     return data["items"]
 
 
-def post_items(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+def post_items(items: list[dict[str, Any]]) -> dict[str, Any]:
     r = requests.post(ENDPOINT, json={"items": items}, timeout=30)
     print("HTTP", r.status_code)
     if r.status_code != 200:
@@ -63,7 +62,7 @@ def post_items(items: List[Dict[str, Any]]) -> Dict[str, Any]:
     return r.json()
 
 
-def db_one(sql: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def db_one(sql: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     with psycopg2.connect(PG_DSN) as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(sql, params or {})
@@ -71,7 +70,7 @@ def db_one(sql: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             return dict(row) if row else {}
 
 
-def db_all(sql: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def db_all(sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     with psycopg2.connect(PG_DSN) as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(sql, params or {})
@@ -79,7 +78,7 @@ def db_all(sql: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, 
             return [dict(r) for r in rows]
 
 
-def counts() -> Dict[str, int]:
+def counts() -> dict[str, int]:
     return {
         "events": db_one("select count(*)::int as c from public.events")["c"],
         "evidence": db_one("select count(*)::int as c from public.evidence")["c"],
@@ -87,7 +86,7 @@ def counts() -> Dict[str, int]:
     }
 
 
-def print_resp(tag: str, resp: Dict[str, Any]) -> None:
+def print_resp(tag: str, resp: dict[str, Any]) -> None:
     print(f"\n=== {tag} ===")
     print("run_id:", resp.get("run_id"))
     print("events_inserted:", resp.get("events_inserted"), "events_skipped:", resp.get("events_skipped"))
@@ -96,7 +95,7 @@ def print_resp(tag: str, resp: Dict[str, Any]) -> None:
     print("evidence_ids:", resp.get("evidence_ids"))
 
 
-def assert_response_event_ids_exist(resp: Dict[str, Any]) -> None:
+def assert_response_event_ids_exist(resp: dict[str, Any]) -> None:
     ids = resp.get("event_ids") or []
     if not ids:
         # 允许空，但你的 ingest 正常应该返回 3 个
@@ -113,7 +112,7 @@ def assert_response_event_ids_exist(resp: Dict[str, Any]) -> None:
         raise AssertionError(f"[P0] response includes event_ids NOT in DB public.events: {missing}")
 
 
-def assert_stable_event_ids(resp1: Dict[str, Any], resp2: Dict[str, Any]) -> None:
+def assert_stable_event_ids(resp1: dict[str, Any], resp2: dict[str, Any]) -> None:
     a = resp1.get("event_ids") or []
     b = resp2.get("event_ids") or []
     if a != b:
@@ -125,7 +124,7 @@ def assert_stable_event_ids(resp1: Dict[str, Any], resp2: Dict[str, Any]) -> Non
         )
 
 
-def make_new_event_variant(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def make_new_event_variant(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Force at least one new event. We change URL + title + guid so dedup_key should differ."""
     new_items = copy.deepcopy(items)
     force = str(uuid.uuid4())
@@ -135,7 +134,7 @@ def make_new_event_variant(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return new_items
 
 
-def make_canonicalization_items(base_item: Dict[str, Any]) -> List[Dict[str, Any]]:
+def make_canonicalization_items(base_item: dict[str, Any]) -> list[dict[str, Any]]:
     """Create URL variants that should canonicalize to same URL if canonicalize() is implemented well."""
     base = copy.deepcopy(base_item)
     url = base["url"]
@@ -159,7 +158,7 @@ def make_canonicalization_items(base_item: Dict[str, Any]) -> List[Dict[str, Any
     return out
 
 
-def fetch_db_event_ids_for_sample_titles(titles: List[str]) -> List[str]:
+def fetch_db_event_ids_for_sample_titles(titles: list[str]) -> list[str]:
     rows = db_all(
         "select event_id from public.events where title = any(%(t)s::text[]) order by event_time desc",
         {"t": titles},
@@ -167,7 +166,7 @@ def fetch_db_event_ids_for_sample_titles(titles: List[str]) -> List[str]:
     return [str(r["event_id"]) for r in rows]
 
 
-def evidence_chain_for_event(event_id: str, limit: int = 20) -> List[Dict[str, Any]]:
+def evidence_chain_for_event(event_id: str, limit: int = 20) -> list[dict[str, Any]]:
     return db_all(
         """
         select

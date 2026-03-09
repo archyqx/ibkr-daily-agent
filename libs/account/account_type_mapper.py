@@ -3,7 +3,7 @@ from __future__ import annotations
 import fnmatch
 import re
 from dataclasses import dataclass
-from typing import Literal, Optional
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -16,7 +16,7 @@ class AccountTypeRule(BaseModel):
     account_id_pattern: str  # 支持通配符如 "*LT*", "ST-*"
     account_type: Literal["long_term", "short_term", "unknown"]
     priority: int = 0  # 优先级，数字越大越优先
-    description: Optional[str] = None
+    description: str | None = None
 
 
 class AccountTypeViewConfig(BaseModel):
@@ -47,8 +47,8 @@ class ResolvedAccountType:
 
     account_id: str
     account_type: Literal["long_term", "short_term", "unknown"]
-    matched_rule: Optional[str] = None
-    view_config: Optional[AccountTypeViewConfig] = None
+    matched_rule: str | None = None
+    view_config: AccountTypeViewConfig | None = None
 
 
 class AccountTypeMapper:
@@ -56,13 +56,13 @@ class AccountTypeMapper:
 
     def __init__(self, config_path: str = "configs/account_dna.yaml"):
         self.config_path = config_path
-        self._config: Optional[AccountTypeMappingConfig] = None
+        self._config: AccountTypeMappingConfig | None = None
         self._load_config()
 
     def _load_config(self) -> None:
         """从配置文件加载映射规则。"""
         try:
-            with open(self.config_path, "r", encoding="utf-8") as f:
+            with open(self.config_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             mapping_data = data.get("account_type_mapping", {})
             self._config = AccountTypeMappingConfig.model_validate(mapping_data)
@@ -163,7 +163,7 @@ class AccountTypeMapper:
 
     def get_view_for_type(
         self, account_type: Literal["long_term", "short_term", "aggregated"]
-    ) -> Optional[AccountTypeViewConfig]:
+    ) -> AccountTypeViewConfig | None:
         """获取指定类型的视图配置。"""
         if not self._config:
             return None
@@ -180,7 +180,7 @@ class AccountTypeMapper:
             return
 
         try:
-            with open(self.config_path, "r", encoding="utf-8") as f:
+            with open(self.config_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
         except Exception:
             data = {}

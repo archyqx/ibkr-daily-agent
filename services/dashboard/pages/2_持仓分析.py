@@ -9,20 +9,21 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import streamlit as st
-import plotly.express as px
-import plotly.graph_objects as go
-import pandas as pd
-from datetime import datetime, timedelta, timezone
 import asyncio
 import random
-import yaml
+from datetime import UTC, datetime, timedelta
 from typing import cast
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+import yaml
 
 from libs.broker.ibkr_adapter import IBKRAdapter
 from libs.data_services_domain.openbb_adapter import OpenBBAdapter
 from libs.db.repo import latest_positions_snapshot
-from libs.evidence import EvidencePackBuilder, DecisionSynthesizer
+from libs.evidence import DecisionSynthesizer, EvidencePackBuilder
 from libs.portfolio.beta_calculator import BetaCalculator
 from libs.settings import get_settings
 from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
@@ -43,7 +44,7 @@ def get_positions():
 
     config_path = Path("configs/account_dna.yaml")
     if config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         account_cfg = cfg.get("account", {})
         account_id = account_cfg.get("id", account_id)
@@ -157,7 +158,7 @@ def get_positions():
             refreshed_rows.append(refreshed)
 
         price_source = "openbb-primary"
-        price_asof = latest_openbb_date or datetime.now(timezone.utc).isoformat()
+        price_asof = latest_openbb_date or datetime.now(UTC).isoformat()
         return (
             pd.DataFrame(refreshed_rows),
             {
@@ -173,7 +174,7 @@ def get_positions():
             if holding_source == "ibkr-positions"
             else "db-price-fallback"
         )
-        price_asof = datetime.now(timezone.utc).isoformat()
+        price_asof = datetime.now(UTC).isoformat()
         reason = (
             f"{reason}; OpenBB价格失败: {openbb_error}"
             if reason
@@ -260,7 +261,7 @@ def get_runtime_config() -> dict[str, object]:
     if not config_path.exists():
         return {}
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     except Exception:
         return {}

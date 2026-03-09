@@ -3,7 +3,6 @@
 from datetime import date
 from uuid import uuid4
 
-from libs.schemas.odds import Odds
 from services.report_service.generator import ReportGenerator
 
 

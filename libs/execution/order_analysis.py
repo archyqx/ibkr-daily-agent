@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Literal, Optional
+from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from libs.db.analysis_repo import save_analysis
@@ -21,7 +21,7 @@ class OrderSubmission:
     side: Literal["buy", "sell"]
     quantity: float
     limit_price: float
-    account_type: Optional[str] = None
+    account_type: str | None = None
     submitted_by: str = "user"
 
 
@@ -32,13 +32,13 @@ class AnalysisReminder:
     order_id: UUID
     symbol: str
     analysis_required: bool
-    existing_analysis: Optional[AnalysisResult] = None
+    existing_analysis: AnalysisResult | None = None
     message: str = ""
 
 
 def check_analysis_before_order(
     symbol: str,
-    account_type: Optional[str] = None,
+    account_type: str | None = None,
     max_age_minutes: int = 60,
 ) -> AnalysisReminder:
     """检查订单提交前是否需要分析。
@@ -143,7 +143,7 @@ def submit_order_with_analysis(
                     analyzer = TradingAgentsAnalyzer(llm_provider="openai")
                     raw_result = analyzer.analyze(
                         ticker=order.symbol,
-                        date=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                        date=datetime.now(UTC).strftime("%Y-%m-%d"),
                     )
 
                     # 转换为标准格式并保存
@@ -210,7 +210,7 @@ def submit_order_with_analysis(
     return result
 
 
-def get_order_analysis_status(order_id: UUID) -> Optional[dict]:
+def get_order_analysis_status(order_id: UUID) -> dict | None:
     """获取订单关联的分析状态。"""
     from libs.db.analysis_repo import get_analysis_history
 
@@ -231,7 +231,7 @@ def get_order_analysis_status(order_id: UUID) -> Optional[dict]:
     return None
 
 
-def render_analysis_badge(analysis: Optional[AnalysisResult]) -> str:
+def render_analysis_badge(analysis: AnalysisResult | None) -> str:
     """渲染分析状态徽章。"""
     if analysis is None:
         return "⚠️ 未分析"

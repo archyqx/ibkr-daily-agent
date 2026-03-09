@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import cast
 from uuid import uuid4
@@ -59,7 +59,7 @@ class AlertDispatcher:
             level=level,
             title=title,
             message=message,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         self._events.append(event)
         if self._db_enabled:

@@ -1,10 +1,10 @@
 """下单前预检查模块测试。"""
 
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from libs.execution.pre_trade_check import (
-    PreTradeChecker,
     CheckResult,
+    PreTradeChecker,
     PreTradeCheckReport,
     pre_trade_check,
 )
@@ -41,7 +41,7 @@ class TestPreTradeCheckReport:
         """测试报告转字典。"""
         report = PreTradeCheckReport(
             passed=True,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             symbol="AAPL",
             side="buy",
             quantity=100,

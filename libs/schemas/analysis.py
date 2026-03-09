@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Literal, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 
@@ -15,7 +15,7 @@ class AnalysisResult:
     # 基本信息
     id: UUID = field(default_factory=uuid4)
     symbol: str = ""
-    analysis_time: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    analysis_time: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     # 决策结果
     decision: Literal["buy", "sell", "hold"] = "hold"
@@ -32,11 +32,11 @@ class AnalysisResult:
 
     # 关联信息
     triggered_by: str = "user"  # user/system/auto
-    related_order_id: Optional[UUID] = None  # 关联的订单ID
-    account_type: Optional[str] = None  # long_term/short_term
+    related_order_id: UUID | None = None  # 关联的订单ID
+    account_type: str | None = None  # long_term/short_term
 
     # 有效期（缓存策略）
-    expires_at: Optional[datetime] = None
+    expires_at: datetime | None = None
 
     def __post_init__(self):
         """自动设置默认过期时间（1小时后）。"""
@@ -47,7 +47,7 @@ class AnalysisResult:
         """检查分析结果是否已过期。"""
         if self.expires_at is None:
             return False
-        return datetime.now(timezone.utc) > self.expires_at
+        return datetime.now(UTC) > self.expires_at
 
     def to_dict(self) -> dict:
         """转换为字典（用于 JSON 序列化）。"""
@@ -76,8 +76,8 @@ class AnalysisResult:
         symbol: str,
         raw_result: object,  # TradingAgents 返回的原始对象
         triggered_by: str = "user",
-        account_type: Optional[str] = None,
-    ) -> "AnalysisResult":
+        account_type: str | None = None,
+    ) -> AnalysisResult:
         """从 TradingAgents 原始结果创建标准化对象。"""
         return cls(
             symbol=symbol,

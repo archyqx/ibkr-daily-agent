@@ -1,33 +1,31 @@
 from __future__ import annotations
 
-from typing import Dict, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
-from pydantic import field_validator
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 #libs/schemas/ingest.py
 class RssItemIn(BaseModel):
-    id: Optional[str] = None
-    guid: Optional[str] = None
+    id: str | None = None
+    guid: str | None = None
     title: str
     url: HttpUrl
-    published_at: Optional[str] = None
+    published_at: str | None = None
     source_name: str
     source_type: str
-    raw: Optional[Dict[str, object]] = None
-    tickers: List[str] = Field(default_factory=list)
-    event_type: Optional[str] = "other"
-    snippet: Optional[str] = None
+    raw: dict[str, object] | None = None
+    tickers: list[str] = Field(default_factory=list)
+    event_type: str | None = "other"
+    snippet: str | None = None
 
 
 class RssFeedIn(BaseModel):
-    items: List[RssItemIn]
+    items: list[RssItemIn]
 
     @field_validator("items")
     @classmethod
-    def require_items(cls, v: List[RssItemIn]) -> List[RssItemIn]:
+    def require_items(cls, v: list[RssItemIn]) -> list[RssItemIn]:
         if not v:
             raise ValueError("items must not be empty")
         return v
@@ -39,9 +37,9 @@ class IngestResultOut(BaseModel):
     events_skipped: int
     evidence_inserted: int
     links_created: int
-    event_ids: List[UUID] = Field(default_factory=list)
-    evidence_ids: List[UUID] = Field(default_factory=list)
-    items_out: List["ItemOut"] = Field(default_factory=list)
+    event_ids: list[UUID] = Field(default_factory=list)
+    evidence_ids: list[UUID] = Field(default_factory=list)
+    items_out: list[ItemOut] = Field(default_factory=list)
 
 
 class ItemOut(BaseModel):

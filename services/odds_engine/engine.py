@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from libs.schemas.odds import Odds
@@ -58,5 +57,5 @@ class OddsEngine:
             confidence=confidence,
             drivers={"tags": tags} if tags else None,
             used_evidence_ids=evidence_ids,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )

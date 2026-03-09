@@ -1,19 +1,18 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
 from libs.data_services_domain.contracts import ParsedResult
+from libs.data_services_domain.credibility import infer_cred_tier
 from libs.data_services_domain.dedup import build_dedup_key, normalize_title
 from libs.data_services_domain.parsing.base import SourceAdapter
-from libs.data_services_domain.credibility import infer_cred_tier
 from libs.schemas import Event, Evidence
 
 
-def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]:
+def _parse_dt(dt_str: str | None) -> datetime | None:
     if not dt_str:
         return None
     try:
@@ -25,7 +24,7 @@ def _parse_dt(dt_str: Optional[str]) -> Optional[datetime]:
 
 
 def _content_hash(title: str, url: str) -> str:
-    base = f"{title}|{url}".encode("utf-8")
+    base = f"{title}|{url}".encode()
     return uuid5(NAMESPACE_URL, base.decode("utf-8")).hex
 
 
@@ -35,18 +34,18 @@ class JsonAdapter(SourceAdapter):
     def __init__(self, source_name: str = "sample"):
         self.source_name = source_name
 
-    def fetch(self) -> List[dict]:
+    def fetch(self) -> list[dict]:
         raise NotImplementedError("JsonAdapter fetch should be provided externally")
 
-    def parse(self, raw_items: List[dict]) -> List[ParsedResult]:
-        parsed: List[ParsedResult] = []
+    def parse(self, raw_items: list[dict]) -> list[ParsedResult]:
+        parsed: list[ParsedResult] = []
         for item in raw_items:
             title = item.get("title", "")
             url = item.get("url", "")
             canonical_url = canonicalize_url(url) if url else None
             published_at = _parse_dt(item.get("published_at"))
-            event_time = published_at or datetime.now(timezone.utc)
-            ingested_at = datetime.now(timezone.utc)
+            event_time = published_at or datetime.now(UTC)
+            ingested_at = datetime.now(UTC)
             dedup_key = build_dedup_key(
                 title,
                 canonical_url,
@@ -108,6 +107,6 @@ class JsonAdapter(SourceAdapter):
         return parsed
 
 
-def load_items_from_file(path: str) -> List[dict]:
-    with open(path, "r", encoding="utf-8") as fh:
+def load_items_from_file(path: str) -> list[dict]:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)

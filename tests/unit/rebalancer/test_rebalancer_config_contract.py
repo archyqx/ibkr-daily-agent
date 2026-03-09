@@ -6,7 +6,7 @@ import yaml
 
 
 def test_rebalancer_config_contract():
-    with open("configs/rebalancer.yaml", "r", encoding="utf-8") as f:
+    with open("configs/rebalancer.yaml", encoding="utf-8") as f:
         cfg = cast(dict[str, object], yaml.safe_load(f))
     rebalance_cfg = cast(dict[str, object], cfg["rebalance"])
     fx_cfg = cast(dict[str, object], cfg["fx"])
@@ -19,7 +19,7 @@ def test_rebalancer_config_contract():
 
 
 def test_symbols_section_exists():
-    with open("configs/rebalancer.yaml", "r", encoding="utf-8") as f:
+    with open("configs/rebalancer.yaml", encoding="utf-8") as f:
         cfg = cast(dict[str, object], yaml.safe_load(f))
     symbols = cast(dict[str, object], cfg["symbols"])
     assert symbols["qqq_etf"] == "QQQM"
@@ -28,7 +28,7 @@ def test_symbols_section_exists():
 
 
 def test_fx_commission_config():
-    with open("configs/rebalancer.yaml", "r", encoding="utf-8") as f:
+    with open("configs/rebalancer.yaml", encoding="utf-8") as f:
         cfg = cast(dict[str, object], yaml.safe_load(f))
     fx_cfg = cast(dict[str, object], cfg["fx"])
     assert fx_cfg["commission_rate"] == 0.001

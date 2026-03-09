@@ -1,6 +1,6 @@
 """TCA 引擎单元测试。"""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from services.tca_engine.engine import TCAEngine
@@ -26,7 +26,7 @@ def test_compute_slippage_bps_zero():
 
 def test_record_execution():
     engine = TCAEngine()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     metrics = engine.record_execution(
         order_intent_id=uuid4(),

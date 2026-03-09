@@ -1,12 +1,12 @@
 """交易后审计模块测试。"""
 
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from libs.execution.post_trade_audit import (
-    PostTradeAuditor,
-    SlippageAnalysis,
     ComplianceCheck,
+    PostTradeAuditor,
     PostTradeAuditReport,
+    SlippageAnalysis,
     post_trade_audit,
 )
 
@@ -63,7 +63,7 @@ class TestPostTradeAuditReport:
         """测试报告转字典。"""
         report = PostTradeAuditReport(
             audit_id="test-uuid",
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             symbol="AAPL",
             side="buy",
             quantity=100,
@@ -105,7 +105,7 @@ class TestPostTradeAuditor:
             limit_price=150.00,
             filled_price=148.00,  # 成交价远低于限价，优秀（>1%）
         )
-        
+
         assert report.overall_score >= 90
         assert report.slippage is not None
         assert report.slippage.quality in ["excellent", "good"]
@@ -217,7 +217,7 @@ class TestPostTradeAuditFunction:
 
     def test_audit_with_timestamp(self):
         """测试带时间戳的审计。"""
-        filled_at = datetime(2026, 3, 6, 10, 30, 0, tzinfo=timezone.utc)
+        filled_at = datetime(2026, 3, 6, 10, 30, 0, tzinfo=UTC)
         report = post_trade_audit(
             symbol="AAPL",
             side="buy",

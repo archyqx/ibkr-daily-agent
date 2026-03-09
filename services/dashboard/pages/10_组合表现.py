@@ -10,17 +10,17 @@
 
 # pyright: reportMissingImports=false
 
-import sys
-from pathlib import Path
-from datetime import datetime, timezone, timedelta
 import logging
+import sys
+from datetime import datetime
+from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import streamlit as st
 import pandas as pd
+import streamlit as st
 import yaml
 
 logging.basicConfig(level=logging.INFO)
@@ -39,7 +39,7 @@ def load_config() -> dict:
     """加载配置。"""
     config_path = Path("configs/account_dna.yaml")
     if config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     return {}
 

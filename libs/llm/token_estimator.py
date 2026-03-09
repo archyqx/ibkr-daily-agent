@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from typing import List
-
 from libs.llm.schemas import LLMMessage
 
 
-def estimate_tokens(messages: List[LLMMessage]) -> int:
+def estimate_tokens(messages: list[LLMMessage]) -> int:
     """
     Rough heuristic: 1 token ~= 4 characters.
     This is intentionally conservative and should be replaced with provider-specific encoders later.

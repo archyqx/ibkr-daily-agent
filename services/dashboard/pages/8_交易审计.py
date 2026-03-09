@@ -2,11 +2,10 @@
 
 # pyright: reportMissingImports=false
 
-import streamlit as st
+from datetime import UTC, datetime, timedelta
+
 import pandas as pd
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-import yaml
+import streamlit as st
 
 st.set_page_config(page_title="交易审计", page_icon="📊", layout="wide")
 
@@ -54,7 +53,7 @@ def get_audit_data(start_date, end_date):
     data = [
         {
             "audit_id": "a1b2c3d4",
-            "timestamp": datetime.now(timezone.utc) - timedelta(days=1),
+            "timestamp": datetime.now(UTC) - timedelta(days=1),
             "symbol": "AAPL",
             "side": "买入",
             "quantity": 100,
@@ -68,7 +67,7 @@ def get_audit_data(start_date, end_date):
         },
         {
             "audit_id": "e5f6g7h8",
-            "timestamp": datetime.now(timezone.utc) - timedelta(days=2),
+            "timestamp": datetime.now(UTC) - timedelta(days=2),
             "symbol": "MSFT",
             "side": "买入",
             "quantity": 50,
@@ -82,7 +81,7 @@ def get_audit_data(start_date, end_date):
         },
         {
             "audit_id": "i9j0k1l2",
-            "timestamp": datetime.now(timezone.utc) - timedelta(days=3),
+            "timestamp": datetime.now(UTC) - timedelta(days=3),
             "symbol": "SPY",
             "side": "卖出",
             "quantity": 200,
@@ -390,11 +389,11 @@ if (audit_df["overall_score"] < 75).any():
 
             # 评分问题
             if row["overall_score"] < 50:
-                st.error(f"**🔴 严重问题**: 综合评分低于 50 分")
+                st.error("**🔴 严重问题**: 综合评分低于 50 分")
             elif row["overall_score"] < 65:
-                st.warning(f"**🟠 中度问题**: 综合评分低于 65 分")
+                st.warning("**🟠 中度问题**: 综合评分低于 65 分")
             else:
-                st.info(f"**🟡 轻微问题**: 综合评分低于 75 分")
+                st.info("**🟡 轻微问题**: 综合评分低于 75 分")
 
             # 改进建议
             st.markdown("**改进建议**")

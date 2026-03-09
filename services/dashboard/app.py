@@ -7,9 +7,10 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from datetime import datetime
+
 import streamlit as st
 import yaml
-from datetime import datetime, timedelta
 
 st.set_page_config(
     page_title="IBKR Daily Agent",
@@ -67,10 +68,10 @@ if is_live:
     <div class="live-alert-bar">
         ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{account_id} | 请谨慎操作
     </div>
-    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown")), 
+    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown")),
     unsafe_allow_html=True
     )
-    
+
     # 侧边栏警示
     with st.sidebar:
         st.error("""
@@ -94,8 +95,8 @@ st.title("📈 IBKR Daily Agent Dashboard")
 
 # 真实的系统状态检查
 from libs.monitoring.health_check import (
-    get_system_health,
     format_health_for_display,
+    get_system_health,
 )
 
 
@@ -139,12 +140,12 @@ def get_available_accounts():
     """获取可用账户列表。"""
     config_path = Path("configs/account_dna.yaml")
     if config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             config = yaml.safe_load(f) or {}
         accounts = config.get("accounts", {})
         if accounts:
             return list(accounts.keys())
-    
+
     # 默认账户
     return ["主账户", "长线账户", "短线账户"]
 
@@ -157,14 +158,14 @@ with account_col:
         index=0,
         help="选择要查看的账户配置",
     )
-    
+
     # 显示账户信息
     config_path = Path("configs/account_dna.yaml")
     if config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             config = yaml.safe_load(f) or {}
         account_config = config.get("accounts", {}).get(selected_account, {})
-        
+
         if account_config:
             rebalance = account_config.get("rebalance", {})
             st.caption(
@@ -271,11 +272,11 @@ for order in orders_data:
             st.caption("分析完成")
 
     with col3:
-        if st.button(f"📝 修改", key=f"modify_{order['symbol']}"):
+        if st.button("📝 修改", key=f"modify_{order['symbol']}"):
             st.info("跳转到订单修改页面")
 
     with col4:
-        if st.button(f"❌ 取消", key=f"cancel_{order['symbol']}"):
+        if st.button("❌ 取消", key=f"cancel_{order['symbol']}"):
             st.warning(f"确认取消 {order['symbol']} 订单？")
 
 st.markdown("---")

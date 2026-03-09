@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import importlib
+from dataclasses import dataclass
 
 import pandas as pd
 
@@ -114,8 +114,8 @@ class BetaCalculator:
         if total_value <= 0:
             return BetaResult(
                 portfolio_beta=0.0,
-                position_betas={symbol: 1.0 for symbol in positions},
-                weights={symbol: 0.0 for symbol in positions},
+                position_betas=dict.fromkeys(positions, 1.0),
+                weights=dict.fromkeys(positions, 0.0),
                 benchmark=self.benchmark,
                 calculation_date=pd.Timestamp.now().isoformat(),
             )

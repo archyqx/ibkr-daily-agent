@@ -1,12 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Iterable, Tuple
 from uuid import UUID
 
 from libs.data_services_domain.contracts import IngestResult, ParsedResult, SkipReason
 from libs.data_services_domain.errors import IngestError
-from libs.db import link_event_evidence, query_events, upsert_evidence, upsert_event
+from libs.db import link_event_evidence, query_events, upsert_event, upsert_evidence
 from libs.logging_utils import get_logger
 from libs.schemas import Evidence
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 from typing import Literal
 
 
@@ -13,7 +13,7 @@ class LLMProviderConfig:
     base_url: str | None = None
 
     @classmethod
-    def from_env(cls) -> "LLMProviderConfig":
+    def from_env(cls) -> LLMProviderConfig:
         provider = os.getenv("LLM_PROVIDER", "openai")
 
         configs: dict[str, LLMProviderConfig] = {

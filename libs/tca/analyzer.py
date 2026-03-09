@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 @dataclass
@@ -15,7 +15,7 @@ class TCAMetrics:
     """TCA 指标。"""
 
     tca_id: UUID = field(default_factory=uuid4)
-    order_id: Optional[str] = None
+    order_id: str | None = None
     symbol: str = ""
     side: str = ""
     quantity: float = 0.0
@@ -47,14 +47,14 @@ class TCAMetrics:
     execution_rating: str = ""  # Excellent/Good/Fair/Poor
 
     # 时间戳
-    analyzed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    analyzed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 class TCAMetricsSchema(BaseModel):
     """TCA 指标 Schema（用于数据库存储）。"""
 
     tca_id: UUID
-    order_id: Optional[str]
+    order_id: str | None
     symbol: str
     side: str
     quantity: float
@@ -273,9 +273,9 @@ class TCAAnalyzer:
         quantity: float,
         order_price: float,
         fill_price: float,
-        arrival_price: Optional[float] = None,
-        daily_volume: Optional[float] = None,
-        daily_vwap: Optional[float] = None,
+        arrival_price: float | None = None,
+        daily_volume: float | None = None,
+        daily_vwap: float | None = None,
     ) -> TCAMetrics:
         """
         分析单笔交易。

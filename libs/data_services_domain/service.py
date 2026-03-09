@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional, Protocol
+from datetime import UTC, datetime
+from typing import Protocol
 from uuid import uuid4
 
 from libs.data_services_domain.canonicalize import canonicalize_url, get_domain_from_url
+from libs.data_services_domain.contracts import ParsedResult
 from libs.data_services_domain.credibility import infer_cred_tier
 from libs.data_services_domain.dedup import build_dedup_key
 from libs.data_services_domain.ingest import ingest_parsed
-from libs.data_services_domain.contracts import ParsedResult
-from libs.schemas.ingest import IngestResultOut, RssFeedIn
-from libs.schemas import Event, Evidence
 from libs.logging_utils import get_logger
+from libs.schemas import Event, Evidence
+from libs.schemas.ingest import IngestResultOut, RssFeedIn
 
 logger = get_logger(__name__, service="data_services")
 
@@ -23,7 +23,7 @@ class RepoProtocol(Protocol):
     def link_event_evidence(self, event_id, evidence_id, link_id=None): ...
 
 
-def _parse_ts(ts: Optional[str], fallback: datetime) -> datetime:
+def _parse_ts(ts: str | None, fallback: datetime) -> datetime:
     if not ts:
         return fallback
     try:
@@ -42,7 +42,7 @@ def ingest_rss_feed(feed: RssFeedIn, *, repo: RepoProtocol | None = None, run_id
     total_event_ids = []
     total_evidence_ids = []
     total_items_out = []
-    now_ts = datetime.now(timezone.utc)
+    now_ts = datetime.now(UTC)
 
     if not feed.items:
         logger.info("RSS feed has no items", extra={"source": getattr(feed, "source_name", None), "run_id": str(run_identifier)})

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List
+from typing import Any
 from uuid import UUID
 
 from libs.schemas import Event, Evidence
@@ -19,7 +19,7 @@ class SkipReason(str, Enum):
 @dataclass
 class RawItem:
     source_name: str
-    payload: Dict[str, object]
+    payload: dict[str, object]
     guid: str | None = None
     item_id: str | None = None
 
@@ -27,7 +27,7 @@ class RawItem:
 @dataclass
 class ParsedResult:
     event: Event
-    evidences: List[Evidence]
+    evidences: list[Evidence]
 
 
 @dataclass
@@ -37,12 +37,12 @@ class IngestResult:
     evidence_inserted: int = 0
     evidence_linked: int = 0
     evidence_skipped: int = 0
-    skipped: List[SkipReason] = field(default_factory=list)
-    errors: List[UUID] = field(default_factory=list)
-    event_ids: List[UUID] = field(default_factory=list)
-    evidence_ids: List[UUID] = field(default_factory=list)
+    skipped: list[SkipReason] = field(default_factory=list)
+    errors: list[UUID] = field(default_factory=list)
+    event_ids: list[UUID] = field(default_factory=list)
+    evidence_ids: list[UUID] = field(default_factory=list)
     # ✅ 改这里：domain 只存 dict
-    items_out: List[Dict[str, Any]] = field(default_factory=list)
-    
+    items_out: list[dict[str, Any]] = field(default_factory=list)
+
     def add_skip(self, reason: SkipReason) -> None:
         self.skipped.append(reason)

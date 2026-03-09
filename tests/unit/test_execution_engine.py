@@ -1,6 +1,6 @@
 """执行引擎单元测试。"""
 
-from services.execution_engine.engine import ExecutionEngine, PlaybookConfig
+from services.execution_engine.engine import ExecutionEngine
 
 
 def test_check_execution_gate_passes():

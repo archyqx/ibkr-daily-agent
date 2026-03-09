@@ -61,9 +61,9 @@ class RebalanceStateMachine:
     config: RebalanceConfig
 
     @classmethod
-    def from_yaml(cls, path: str) -> "RebalanceStateMachine":
+    def from_yaml(cls, path: str) -> RebalanceStateMachine:
         """从 YAML 配置加载状态机。"""
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             raw = cast(StateMachineYaml, yaml.safe_load(f))
 
         fx_cfg = FxConfig(

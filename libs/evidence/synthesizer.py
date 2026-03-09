@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from libs.schemas.evidence_pack import (
     AgentOpinion,
     DecisionFactors,
     EvidenceItem,
     EvidencePack,
-    EvidenceTier,
     SynthesisResult,
 )
 
@@ -295,7 +294,7 @@ class DecisionSynthesizer:
         self,
         decision: Literal["buy", "sell", "hold"],
         confidence: float,
-        user_position: Optional[dict[str, Any]],
+        user_position: dict[str, Any] | None,
         net_score: float,
     ) -> str:
         """生成具体操作建议（考虑用户现有仓位）。"""
@@ -351,7 +350,7 @@ class DecisionSynthesizer:
         factors: DecisionFactors,
         decision: Literal["buy", "sell", "hold"],
         confidence: float,
-        user_position: Optional[dict[str, Any]],
+        user_position: dict[str, Any] | None,
     ) -> str:
         """生成完整分析报告。"""
         lines = [

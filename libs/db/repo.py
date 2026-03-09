@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import Iterable, List, Optional
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from uuid import UUID
 
 from psycopg.rows import dict_row
@@ -149,7 +149,7 @@ def upsert_evidence(evidence: Evidence) -> tuple[bool, UUID]:
 
 
 def link_event_evidence(
-    event_id: UUID, evidence_id: UUID, link_id: Optional[UUID] = None
+    event_id: UUID, evidence_id: UUID, link_id: UUID | None = None
 ) -> bool:
     link_uuid = link_id or uuid.uuid4()
     with get_connection() as conn:
@@ -168,16 +168,16 @@ def link_event_evidence(
 
 def insert_gate_evaluation_legacy(
     gate_result_id: UUID,
-    policy_id: Optional[UUID],
+    policy_id: UUID | None,
     ts: datetime,
     symbol: str,
     side: str,
     allowed: bool,
     mode: str,
-    hard_blocks: Optional[Iterable[str]] = None,
-    soft_blocks: Optional[Iterable[str]] = None,
-    requires_ack: Optional[Iterable[str]] = None,
-    reason: Optional[str] = None,
+    hard_blocks: Iterable[str] | None = None,
+    soft_blocks: Iterable[str] | None = None,
+    requires_ack: Iterable[str] | None = None,
+    reason: str | None = None,
 ) -> None:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -209,12 +209,12 @@ def insert_gate_evaluation_legacy(
 
 
 def list_gate_evaluations(
-    symbol: Optional[str] = None,
-    allowed: Optional[bool] = None,
+    symbol: str | None = None,
+    allowed: bool | None = None,
     limit: int = 50,
-) -> List[dict[str, object]]:
+) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if symbol is not None:
         clauses.append("symbol = %s")
         params.append(symbol)
@@ -257,13 +257,13 @@ def insert_order_intent(intent: OrderIntent) -> None:
 
 
 def list_order_intents(
-    account_id: Optional[str] = None,
-    status: Optional[str] = None,
-    symbol: Optional[str] = None,
+    account_id: str | None = None,
+    status: str | None = None,
+    symbol: str | None = None,
     limit: int = 50,
-) -> List[dict[str, object]]:
+) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if account_id is not None:
         clauses.append("account_id = %s")
         params.append(account_id)
@@ -294,9 +294,9 @@ def insert_fill(
     ts: datetime,
     fill_qty: float,
     fill_price: float,
-    venue: Optional[str] = None,
-    commission: Optional[float] = None,
-    liquidity_flag: Optional[str] = None,
+    venue: str | None = None,
+    commission: float | None = None,
+    liquidity_flag: str | None = None,
 ) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -343,11 +343,11 @@ def insert_audit(
     audit_id: UUID,
     intent_id: UUID,
     ts: datetime,
-    gate_result_id: Optional[UUID],
-    emotion_tag: Optional[str],
+    gate_result_id: UUID | None,
+    emotion_tag: str | None,
     rule_violations,
-    score: Optional[float],
-    notes: Optional[str],
+    score: float | None,
+    notes: str | None,
 ) -> None:
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -412,7 +412,7 @@ def insert_account_snapshot(snap: AccountSnapshot) -> None:
         conn.commit()
 
 
-def insert_position_snapshots(snaps: List[PositionSnapshot]) -> None:
+def insert_position_snapshots(snaps: list[PositionSnapshot]) -> None:
     if not snaps:
         return
     with get_connection() as conn:
@@ -435,7 +435,7 @@ def insert_position_snapshots(snaps: List[PositionSnapshot]) -> None:
         conn.commit()
 
 
-def insert_order_snapshots(snaps: List[OrderSnapshot]) -> None:
+def insert_order_snapshots(snaps: list[OrderSnapshot]) -> None:
     if not snaps:
         return
     with get_connection() as conn:
@@ -456,7 +456,7 @@ def insert_order_snapshots(snaps: List[OrderSnapshot]) -> None:
         conn.commit()
 
 
-def insert_execution_fills(fills: List[ExecutionFill]) -> None:
+def insert_execution_fills(fills: list[ExecutionFill]) -> None:
     if not fills:
         return
     with get_connection() as conn:
@@ -477,7 +477,7 @@ def insert_execution_fills(fills: List[ExecutionFill]) -> None:
         conn.commit()
 
 
-def insert_marketdata_meta(items: List[MarketDataMeta]) -> None:
+def insert_marketdata_meta(items: list[MarketDataMeta]) -> None:
     if not items:
         return
     with get_connection() as conn:
@@ -496,7 +496,7 @@ def insert_marketdata_meta(items: List[MarketDataMeta]) -> None:
         conn.commit()
 
 
-def latest_account_snapshot(account_id: str) -> Optional[AccountSnapshot]:
+def latest_account_snapshot(account_id: str) -> AccountSnapshot | None:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -512,7 +512,7 @@ def latest_account_snapshot(account_id: str) -> Optional[AccountSnapshot]:
             return AccountSnapshot.model_validate(row) if row else None
 
 
-def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
+def latest_positions_snapshot(account_id: str) -> list[PositionSnapshot]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -527,9 +527,9 @@ def latest_positions_snapshot(account_id: str) -> List[PositionSnapshot]:
             return [PositionSnapshot.model_validate(r) for r in rows] if rows else []
 
 
-def query_events(filters: dict[str, object]) -> List[dict[str, object]]:
+def query_events(filters: dict[str, object]) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if "dedup_key" in filters:
         clauses.append("dedup_key = %s")
         params.append(filters["dedup_key"])
@@ -564,7 +564,7 @@ def query_events(filters: dict[str, object]) -> List[dict[str, object]]:
             return cur.fetchall()
 
 
-def query_evidence_for_event(event_id: UUID) -> List[dict[str, object]]:
+def query_evidence_for_event(event_id: UUID) -> list[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -580,7 +580,7 @@ def query_evidence_for_event(event_id: UUID) -> List[dict[str, object]]:
             return cur.fetchall()
 
 
-def get_event_by_id(event_id: UUID) -> Optional[dict[str, object]]:
+def get_event_by_id(event_id: UUID) -> dict[str, object] | None:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT * FROM events WHERE event_id = %s", (event_id,))
@@ -590,11 +590,11 @@ def get_event_by_id(event_id: UUID) -> Optional[dict[str, object]]:
 def list_events(
     filters: dict[str, object],
     limit: int,
-    cursor: Optional[tuple[object, object]],
+    cursor: tuple[object, object] | None,
     order: str = "desc",
-) -> List[dict[str, object]]:
+) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if "ticker" in filters:
         clauses.append("%s = ANY(tickers)")
         params.append(filters["ticker"])
@@ -632,7 +632,7 @@ def list_events(
             return cur.fetchall()
 
 
-def get_evidence_by_id(evidence_id: UUID) -> Optional[dict[str, object]]:
+def get_evidence_by_id(evidence_id: UUID) -> dict[str, object] | None:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SELECT * FROM evidence WHERE evidence_id = %s", (evidence_id,))
@@ -642,11 +642,11 @@ def get_evidence_by_id(evidence_id: UUID) -> Optional[dict[str, object]]:
 def list_evidence(
     filters: dict[str, object],
     limit: int,
-    cursor: Optional[tuple[object, object]],
+    cursor: tuple[object, object] | None,
     order: str = "desc",
-) -> List[dict[str, object]]:
+) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if "url" in filters:
         clauses.append("url = %s")
         params.append(filters["url"])
@@ -695,10 +695,10 @@ def list_evidence(
 def list_evidence_for_event(
     event_id: UUID,
     limit: int,
-    cursor: Optional[tuple[object, object]],
+    cursor: tuple[object, object] | None,
     order: str = "desc",
-) -> List[dict[str, object]]:
-    params: List[object] = [event_id]
+) -> list[dict[str, object]]:
+    params: list[object] = [event_id]
     cursor_clause = ""
     if cursor:
         op = "<" if order == "desc" else ">"
@@ -725,10 +725,10 @@ def list_evidence_for_event(
 def list_events_for_ticker(
     ticker: str,
     limit: int,
-    cursor: Optional[tuple[object, object]],
+    cursor: tuple[object, object] | None,
     order: str = "desc",
-) -> List[dict[str, object]]:
-    params: List[object] = [ticker]
+) -> list[dict[str, object]]:
+    params: list[object] = [ticker]
     cursor_clause = ""
     if cursor:
         op = "<" if order == "desc" else ">"
@@ -782,12 +782,12 @@ def upsert_auto_invest_plan(plan: dict[str, object]) -> None:
 
 
 def list_auto_invest_plans(
-    status: Optional[str] = None,
-    symbol: Optional[str] = None,
+    status: str | None = None,
+    symbol: str | None = None,
     limit: int = 500,
-) -> List[dict[str, object]]:
+) -> list[dict[str, object]]:
     clauses = []
-    params: List[object] = []
+    params: list[object] = []
     if status is not None:
         clauses.append("status = %s")
         params.append(status)
@@ -887,7 +887,7 @@ def insert_trade_audit(audit: dict[str, object]) -> None:
         conn.commit()
 
 
-def soft_delete_invest_plan(plan_id: UUID, deleted_at: Optional[datetime] = None) -> bool:
+def soft_delete_invest_plan(plan_id: UUID, deleted_at: datetime | None = None) -> bool:
     """逻辑删除定投计划（软删除）。
     
     Args:
@@ -899,7 +899,7 @@ def soft_delete_invest_plan(plan_id: UUID, deleted_at: Optional[datetime] = None
     """
     if deleted_at is None:
         deleted_at = datetime.now()
-    
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -923,7 +923,7 @@ def insert_nav_record(
     nav: float,
     peak_nav: float,
     drawdown: float,
-    timestamp: Optional[datetime] = None,
+    timestamp: datetime | None = None,
 ) -> str:
     """插入净值记录（组合追踪器持久化）。
     
@@ -938,13 +938,12 @@ def insert_nav_record(
         str: 记录 ID
     """
     import uuid
-    from datetime import timezone
-    
+
     if timestamp is None:
-        timestamp = datetime.now(timezone.utc)
-    
+        timestamp = datetime.now(UTC)
+
     record_id = str(uuid.uuid4())
-    
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -963,14 +962,14 @@ def insert_nav_record(
                     "peak_nav": peak_nav,
                     "drawdown": drawdown,
                     "timestamp": timestamp,
-                    "created_at": datetime.now(timezone.utc),
+                    "created_at": datetime.now(UTC),
                 },
             )
             conn.commit()
             return record_id
 
 
-def get_latest_nav_record(account_id: str) -> Optional[dict]:
+def get_latest_nav_record(account_id: str) -> dict | None:
     """获取最新的净值记录。
     
     Args:
@@ -999,7 +998,7 @@ def get_nav_history(
     account_id: str,
     days: int = 30,
     limit: int = 1000,
-) -> List[dict]:
+) -> list[dict]:
     """获取净值历史记录。
     
     Args:
@@ -1011,9 +1010,9 @@ def get_nav_history(
         List[dict]: 历史记录列表
     """
     from datetime import timedelta
-    
+
     cutoff = datetime.now() - timedelta(days=days)
-    
+
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
@@ -1030,7 +1029,7 @@ def get_nav_history(
             return [dict(row) for row in cur.fetchall()]
 
 
-def get_recent_fills(hours: int = 24) -> List[dict[str, object]]:
+def get_recent_fills(hours: int = 24) -> list[dict[str, object]]:
     """获取最近 N 小时的成交记录。"""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -1046,7 +1045,7 @@ def get_recent_fills(hours: int = 24) -> List[dict[str, object]]:
             return [dict(row) for row in rows]
 
 
-def list_alert_events(limit: int = 200) -> List[dict[str, object]]:
+def list_alert_events(limit: int = 200) -> list[dict[str, object]]:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(

@@ -10,18 +10,18 @@
 
 # pyright: reportMissingImports=false
 
+import logging
 import sys
 from pathlib import Path
-from datetime import datetime, timezone
+
 import yaml
-import logging
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import streamlit as st
 import pandas as pd
+import streamlit as st
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def load_rebalancer_config(config_path: str = "configs/rebalancer.yaml") -> dict
     """加载调仓配置。"""
     path = Path(config_path)
     if path.exists():
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     return {}
 
@@ -124,8 +124,8 @@ def get_market_data() -> dict:
 def get_state_machine_status() -> dict:
     """获取状态机状态。"""
     try:
+        from libs.rebalancer.schemas import InsuranceMode
         from libs.rebalancer.state_machine import RebalanceStateMachine
-        from libs.rebalancer.schemas import TrendState, DrawdownLevel, InsuranceMode
 
         market_data = get_market_data()
         if not market_data:
@@ -270,11 +270,11 @@ else:
         dd_display = f"{spy_dd:.1f}%"
         if dd_val and dd_val != "none":
             dd_display += f" ({str(dd_val).upper()} {dd_emoji})"
-        st.metric("SPY 回撤", dd_display, delta=f"较峰值回撤")
+        st.metric("SPY 回撤", dd_display, delta="较峰值回撤")
 
         # QQQ 回撤
         qqq_dd_display = f"{qqq_dd:.1f}%"
-        st.metric("QQQ 回撤", qqq_dd_display, delta=f"较峰值回撤")
+        st.metric("QQQ 回撤", qqq_dd_display, delta="较峰值回撤")
 
     with col3:
         st.markdown("#### 保险丝状态")
@@ -439,7 +439,7 @@ if "error" not in state_status and "weights" in state_status:
                 config_path = Path("configs/account_dna.yaml")
 
                 if config_path.exists():
-                    with open(config_path, "r", encoding="utf-8") as f:
+                    with open(config_path, encoding="utf-8") as f:
                         config = yaml.safe_load(f) or {}
                 else:
                     config = {}
@@ -465,13 +465,13 @@ if "error" not in state_status and "weights" in state_status:
     col_m1, col_m2 = st.columns(2)
 
     with col_m1:
-        st.markdown(f"**SPY**")
+        st.markdown("**SPY**")
         st.write(f"- 当前价：${market_data.get('SPY', {}).get('close', 'N/A')}")
         st.write(f"- MA200: ${market_data.get('SPY', {}).get('ma200', 'N/A')}")
         st.write(f"- 峰值：${market_data.get('SPY', {}).get('peak', 'N/A')}")
 
     with col_m2:
-        st.markdown(f"**QQQ**")
+        st.markdown("**QQQ**")
         st.write(f"- 当前价：${market_data.get('QQQ', {}).get('close', 'N/A')}")
         st.write(f"- MA200: ${market_data.get('QQQ', {}).get('ma200', 'N/A')}")
         st.write(f"- 峰值：${market_data.get('QQQ', {}).get('peak', 'N/A')}")
@@ -509,9 +509,9 @@ st.subheader("📜 调仓历史记录")
 
 # 从数据库读取调仓历史记录
 try:
-    from libs.db import repo as db_repo
-    from libs.db.connection import get_connection
     from psycopg.rows import dict_row
+
+    from libs.db.connection import get_connection
 
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -601,9 +601,9 @@ st.subheader("📈 组合表现")
 
 # 从数据库读取组合表现数据
 try:
-    from libs.db import repo as db_repo
-    from libs.db.connection import get_connection
     from psycopg.rows import dict_row
+
+    from libs.db.connection import get_connection
 
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -678,8 +678,8 @@ with st.sidebar:
 
     st.markdown("**当前配置**:")
     st.write(f"- 偏离阈值：{threshold_pct:.0f}%")
-    st.write(f"- 调仓频率：周频")
-    st.write(f"- 执行时间：周五收盘后")
+    st.write("- 调仓频率：周频")
+    st.write("- 执行时间：周五收盘后")
 
     st.markdown("---")
 

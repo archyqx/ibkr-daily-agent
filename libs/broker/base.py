@@ -1,9 +1,15 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Protocol
+from typing import Protocol
 
-from libs.schemas.broker import AccountSnapshot, ExecutionFill, MarketDataMeta, OrderSnapshot, PositionSnapshot
+from libs.schemas.broker import (
+    AccountSnapshot,
+    ExecutionFill,
+    MarketDataMeta,
+    OrderSnapshot,
+    PositionSnapshot,
+)
 
 
 class BrokerAdapter(Protocol):
@@ -13,10 +19,10 @@ class BrokerAdapter(Protocol):
 
     def fetch_account_snapshot(self, account_id: str) -> AccountSnapshot: ...
 
-    def fetch_positions_snapshot(self, account_id: str) -> List[PositionSnapshot]: ...
+    def fetch_positions_snapshot(self, account_id: str) -> list[PositionSnapshot]: ...
 
-    def fetch_open_orders(self, account_id: str) -> List[OrderSnapshot]: ...
+    def fetch_open_orders(self, account_id: str) -> list[OrderSnapshot]: ...
 
-    def fetch_recent_fills(self, account_id: str, since_ts: datetime) -> List[ExecutionFill]: ...
+    def fetch_recent_fills(self, account_id: str, since_ts: datetime) -> list[ExecutionFill]: ...
 
-    def fetch_marketdata_meta(self, symbols: List[str]) -> List[MarketDataMeta]: ...
+    def fetch_marketdata_meta(self, symbols: list[str]) -> list[MarketDataMeta]: ...

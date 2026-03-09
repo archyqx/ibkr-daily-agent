@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -14,18 +13,18 @@ class EvidenceOut(BaseModel):
     source_type: str
     cred_tier: str
     url: str
-    url_canonical: Optional[str] = None
+    url_canonical: str | None = None
     domain: str
-    title: Optional[str] = None
-    snippet: Optional[str] = None
-    published_at: Optional[datetime] = None
+    title: str | None = None
+    snippet: str | None = None
+    published_at: datetime | None = None
     retrieved_at: datetime
     content_hash: str
 
 
 class EvidenceListOut(BaseModel):
-    items: List[EvidenceOut]
-    next_cursor: Optional[str] = None
+    items: list[EvidenceOut]
+    next_cursor: str | None = None
 
 
 class EventOut(BaseModel):
@@ -33,26 +32,26 @@ class EventOut(BaseModel):
     event_time: datetime
     ingested_at: datetime
     title: str
-    summary: Optional[str] = None
-    content_text: Optional[str] = None
-    tickers: List[str] = Field(default_factory=list)
+    summary: str | None = None
+    content_text: str | None = None
+    tickers: list[str] = Field(default_factory=list)
     asset_class: str
     event_type: str
     severity: int
     dedup_key: str
-    canonical_url: Optional[str] = None
+    canonical_url: str | None = None
     source_primary: str
-    raw_ref: Optional[str] = None
+    raw_ref: str | None = None
 
 
 class EventListOut(BaseModel):
-    items: List[EventOut]
-    next_cursor: Optional[str] = None
+    items: list[EventOut]
+    next_cursor: str | None = None
 
 
 class EventEvidenceOut(BaseModel):
     event_id: UUID
     evidence: EvidenceOut
-    link_created_at: Optional[datetime] = None
-    is_primary: Optional[bool] = None
-    rank: Optional[int] = None
+    link_created_at: datetime | None = None
+    is_primary: bool | None = None
+    rank: int | None = None

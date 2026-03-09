@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from libs.task_tracker.redis_store import RedisTaskStore, TaskInfo
+from libs.task_tracker.redis_store import RedisTaskStore
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +64,10 @@ class ScheduledTaskExecutor:
         self,
         func: Callable,
         cron_expression: str,
-        job_id: Optional[str] = None,
-        args: Optional[tuple] = None,
-        kwargs: Optional[dict] = None,
-        name: Optional[str] = None,
+        job_id: str | None = None,
+        args: tuple | None = None,
+        kwargs: dict | None = None,
+        name: str | None = None,
     ) -> str:
         """添加 Cron 定时任务。
 
@@ -166,7 +166,7 @@ class ScheduledTaskExecutor:
 
 
 # 全局执行器实例
-_executor: Optional[ScheduledTaskExecutor] = None
+_executor: ScheduledTaskExecutor | None = None
 
 
 def get_executor() -> ScheduledTaskExecutor:
@@ -187,9 +187,9 @@ def init_scheduler() -> ScheduledTaskExecutor:
 # 预定义的任务函数
 def run_daily_analysis() -> None:
     """执行每日分析任务。"""
-    from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
     from libs.db.analysis_repo import save_analysis
     from libs.schemas.analysis import AnalysisResult
+    from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
 
     task_store = RedisTaskStore()
     task = task_store.create_task(
@@ -207,7 +207,7 @@ def run_daily_analysis() -> None:
         for symbol in symbols:
             result = analyzer.analyze(
                 ticker=symbol,
-                date=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                date=datetime.now(UTC).strftime("%Y-%m-%d"),
             )
             analysis = AnalysisResult.from_raw_analysis(
                 symbol=symbol,
@@ -387,7 +387,7 @@ def run_post_trade_scan() -> None:
                 anomaly_reasons=[],
                 # 纪律评分
                 discipline_score=1.0,
-                scanned_at=datetime.now(timezone.utc),
+                scanned_at=datetime.now(UTC),
             )
             audits.append(audit)
 

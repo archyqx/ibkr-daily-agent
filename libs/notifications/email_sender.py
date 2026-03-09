@@ -7,7 +7,6 @@ import smtplib
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +21,7 @@ class EmailConfig:
     password: str
     use_tls: bool = True
     sender_name: str = "IBKR Daily Agent"
-    sender_email: Optional[str] = None
+    sender_email: str | None = None
 
     def __post_init__(self):
         if self.sender_email is None:
@@ -37,7 +36,7 @@ class EmailMessage:
     body_html: str
     body_text: str
     to_addresses: list[str]
-    cc_addresses: Optional[list[str]] = None
+    cc_addresses: list[str] | None = None
 
 
 class EmailSender:
@@ -45,7 +44,7 @@ class EmailSender:
 
     def __init__(self, config: EmailConfig):
         self.config = config
-        self._server: Optional[smtplib.SMTP] = None
+        self._server: smtplib.SMTP | None = None
 
     def _connect(self) -> smtplib.SMTP:
         """建立 SMTP 连接。"""
@@ -153,17 +152,18 @@ class EmailSender:
             self._server = None
 
 
-def load_email_config_from_yaml() -> Optional[EmailConfig]:
+def load_email_config_from_yaml() -> EmailConfig | None:
     """从 YAML 配置加载邮件设置。"""
-    import yaml
     from pathlib import Path
+
+    import yaml
 
     config_path = Path("configs/account_dna.yaml")
     if not config_path.exists():
         return None
 
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
 
         email_cfg = data.get("scheduled_email", {})

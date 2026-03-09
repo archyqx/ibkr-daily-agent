@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import argparse
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
 
 from libs.logging_utils import get_logger
 from libs.policy.gates import PortfolioSnapshot, Position, TradeProposal
@@ -18,7 +17,7 @@ from services.risk_engine.engine import RiskEvaluation
 logger = get_logger(__name__, service="run_daily")
 
 
-def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     settings = get_settings()
     parser = argparse.ArgumentParser(description="IBKR Daily Agent - 每日端到端编排")
     parser.add_argument("--date", required=True, help="交易日期，格式 YYYY-MM-DD")
@@ -61,15 +60,9 @@ def stub_portfolio_snapshot() -> PortfolioSnapshot:
         cash=40_000,
         mode="normal",
         positions=[
-            Position(
-                symbol="QQQ", notional=25_000, pct=25, sector="Technology", beta=1.2
-            ),
-            Position(
-                symbol="SPY", notional=25_000, pct=25, sector="Broad Market", beta=1.0
-            ),
-            Position(
-                symbol="SGOV", notional=10_000, pct=10, sector="Fixed Income", beta=0.0
-            ),
+            Position(symbol="QQQ", notional=25_000, pct=25, sector="Technology", beta=1.2),
+            Position(symbol="SPY", notional=25_000, pct=25, sector="Broad Market", beta=1.0),
+            Position(symbol="SGOV", notional=10_000, pct=10, sector="Fixed Income", beta=0.0),
         ],
     )
 
@@ -126,7 +119,7 @@ def generate_report_md(
     )
 
 
-def run_daily(argv: Optional[List[str]] = None) -> Path:
+def run_daily(argv: list[str] | None = None) -> Path:
     args = parse_args(argv)
     datetime.strptime(args.date, "%Y-%m-%d")
 

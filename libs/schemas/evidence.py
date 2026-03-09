@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Literal, Optional, Union
+from datetime import UTC, datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 
 def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 def _coerce_dt(v):
     if v is None:
@@ -16,7 +16,7 @@ def _coerce_dt(v):
     if isinstance(v, str):
         v = datetime.fromisoformat(v.replace("Z", "+00:00"))
     if v.tzinfo is None or v.tzinfo.utcoffset(v) is None:
-        v = v.replace(tzinfo=timezone.utc)
+        v = v.replace(tzinfo=UTC)
     return v
 
 class Evidence(BaseModel):
@@ -26,18 +26,18 @@ class Evidence(BaseModel):
     source_type: Literal["regulator", "exchange", "company_ir", "filing", "media", "social", "other"]
     cred_tier: Literal["S", "A", "B", "C"]
     url: HttpUrl
-    url_canonical: Optional[HttpUrl] = None
+    url_canonical: HttpUrl | None = None
     domain: str
-    title: Optional[str] = None
-    snippet: Optional[str] = None
-    published_at: Optional[datetime] = None
-    retrieved_at: Optional[datetime] = None
+    title: str | None = None
+    snippet: str | None = None
+    published_at: datetime | None = None
+    retrieved_at: datetime | None = None
     ingested_at: datetime = Field(default_factory=_utc_now)
     content_hash: str
-    http_status: Optional[int] = Field(default=None, ge=100, le=599)
-    etag: Optional[str] = None
-    last_modified: Optional[str] = None
-    quote_spans: Optional[Union[Dict[str, Any], List[Any]]] = None
+    http_status: int | None = Field(default=None, ge=100, le=599)
+    etag: str | None = None
+    last_modified: str | None = None
+    quote_spans: dict[str, Any] | list[Any] | None = None
 
     @field_validator("published_at", "retrieved_at", "ingested_at", mode="before")
     @classmethod

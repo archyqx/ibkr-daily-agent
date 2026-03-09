@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from uuid import uuid4
 
 from libs.data_services_domain.service import ingest_rss_feed
-from libs.schemas.ingest import RssFeedIn
 from libs.logging_utils import get_logger
+from libs.schemas.ingest import RssFeedIn
 
 logger = get_logger(__name__, service="ingest_sample")
 

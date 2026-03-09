@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 from uuid import uuid4
 
 
@@ -16,7 +15,7 @@ class NAVRecord:
     nav: float = 0.0  # 当前净值
     peak_nav: float = 0.0  # 历史峰值净值
     drawdown: float = 0.0  # 当前回撤（0~1）
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_dict(self) -> dict:
         """转换为字典。"""
@@ -31,8 +30,8 @@ class NAVRecord:
 
 class PortfolioTracker:
     """组合追踪器 - 维护组合峰值和历史回撤（支持数据库持久化）。"""
-    
-    def __init__(self, initial_nav: float = 0.0, account_id: Optional[str] = None, use_db: bool = False):
+
+    def __init__(self, initial_nav: float = 0.0, account_id: str | None = None, use_db: bool = False):
         """初始化组合追踪器。
         
         Args:
@@ -42,11 +41,11 @@ class PortfolioTracker:
         """
         self.peak_nav: float = initial_nav
         self.current_nav: float = initial_nav
-        self.nav_history: List[NAVRecord] = []
+        self.nav_history: list[NAVRecord] = []
         self.max_drawdown: float = 0.0
-        self.account_id: Optional[str] = account_id
+        self.account_id: str | None = account_id
         self.use_db: bool = use_db
-        
+
         # 从数据库加载最新记录（如果启用）
         if use_db and account_id:
             self._load_from_db()
@@ -54,7 +53,7 @@ class PortfolioTracker:
             self._add_record(initial_nav)
 
     def update(
-        self, current_nav: float, timestamp: Optional[datetime] = None
+        self, current_nav: float, timestamp: datetime | None = None
     ) -> NAVRecord:
         """更新组合净值并计算回撤。
 
@@ -68,7 +67,7 @@ class PortfolioTracker:
         if current_nav <= 0:
             raise ValueError("净值必须为正数")
 
-        ts = timestamp or datetime.now(timezone.utc)
+        ts = timestamp or datetime.now(UTC)
 
         # 更新当前净值
         self.current_nav = current_nav
@@ -103,7 +102,7 @@ class PortfolioTracker:
             return 0.0
         return (self.peak_nav - self.current_nav) / self.peak_nav
 
-    def get_max_drawdown(self, days: Optional[int] = None) -> float:
+    def get_max_drawdown(self, days: int | None = None) -> float:
         """获取指定时间段内的最大回撤。
 
         Args:
@@ -121,7 +120,7 @@ class PortfolioTracker:
         # 过滤指定天数的记录
         from datetime import timedelta
 
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        cutoff = datetime.now(UTC) - timedelta(days=days)
         recent_records = [r for r in self.nav_history if r.timestamp >= cutoff]
 
         if not recent_records:
@@ -172,16 +171,16 @@ class PortfolioTracker:
             drawdown=self.get_current_drawdown(),
         )
         self.nav_history.append(record)
-        
+
         # 持久化到数据库
         if self.use_db and self.account_id:
             self._persist_to_db(record)
-    
+
     def _persist_to_db(self, record: NAVRecord) -> None:
         """持久化记录到数据库。"""
         try:
             from libs.db import repo as db_repo
-            
+
             db_repo.insert_nav_record(
                 account_id=self.account_id,
                 nav=record.nav,
@@ -194,18 +193,18 @@ class PortfolioTracker:
             import logging
             logger = logging.getLogger(__name__)
             logger.warning(f"Failed to persist NAV record: {e}")
-    
+
     def _load_from_db(self) -> None:
         """从数据库加载最新记录。"""
         try:
             from libs.db import repo as db_repo
-            
+
             latest = db_repo.get_latest_nav_record(self.account_id)
             if latest:
                 self.current_nav = latest["nav"]
                 self.peak_nav = latest["peak_nav"]
                 self.max_drawdown = latest["drawdown"]
-                
+
                 # 加载历史记录
                 history = db_repo.get_nav_history(self.account_id, days=90)
                 self.nav_history = [
@@ -256,7 +255,7 @@ class PortfolioTracker:
         """
         from datetime import timedelta
 
-        cutoff = datetime.now(timezone.utc) - timedelta(days=keep_days)
+        cutoff = datetime.now(UTC) - timedelta(days=keep_days)
 
         original_count = len(self.nav_history)
         self.nav_history = [r for r in self.nav_history if r.timestamp >= cutoff]

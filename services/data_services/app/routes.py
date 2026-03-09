@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import uuid4
-
 from datetime import datetime
 from uuid import UUID
 
@@ -12,7 +10,6 @@ from libs.data_services_domain.service import ingest_rss_feed
 from libs.schemas.ingest import IngestResultOut, RssFeedIn
 from services.data_services.app.deps import get_repo
 from services.data_services.app.schemas import (
-    EventEvidenceOut,
     EventListOut,
     EventOut,
     EvidenceListOut,

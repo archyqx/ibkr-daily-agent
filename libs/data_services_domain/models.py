@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
 
 from libs.schemas import Event, Evidence
 
-
-ParsedItem = Tuple[Event, List[Evidence]]
+ParsedItem = tuple[Event, list[Evidence]]
 
 
 @dataclass
@@ -16,9 +14,9 @@ class IngestResult:
     evidence_inserted: int = 0
     evidence_linked: int = 0
     evidence_skipped: int = 0
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
-    def merge(self, other: "IngestResult") -> None:
+    def merge(self, other: IngestResult) -> None:
         self.events_inserted += other.events_inserted
         self.events_duplicated += other.events_duplicated
         self.evidence_inserted += other.evidence_inserted

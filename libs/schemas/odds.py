@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -18,8 +18,8 @@ class Odds(BaseModel):
     p_neutral: float = Field(ge=0.0, le=1.0)
     impact_score: int = Field(ge=0, le=100)
     confidence: float = Field(ge=0.0, le=1.0)
-    drivers: Optional[Dict[str, Any]] = None
-    used_evidence_ids: List[UUID]
+    drivers: dict[str, Any] | None = None
+    used_evidence_ids: list[UUID]
     created_at: datetime
 
     @field_validator("created_at")
@@ -31,7 +31,7 @@ class Odds(BaseModel):
 
     @field_validator("used_evidence_ids")
     @classmethod
-    def require_evidence(cls, value: List[UUID]) -> List[UUID]:
+    def require_evidence(cls, value: list[UUID]) -> list[UUID]:
         if not value:
             raise ValueError("used_evidence_ids must be non-empty")
         return value

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List
 
 from libs.broker.base import BrokerAdapter
-from libs.schemas.broker import AccountSnapshot, ExecutionFill, MarketDataMeta, OrderSnapshot, PositionSnapshot
+from libs.schemas.broker import (
+    AccountSnapshot,
+    ExecutionFill,
+    MarketDataMeta,
+    OrderSnapshot,
+    PositionSnapshot,
+)
 
 
 class IBKRAdapterStub(BrokerAdapter):
@@ -22,14 +27,14 @@ class IBKRAdapterStub(BrokerAdapter):
     def fetch_account_snapshot(self, account_id: str) -> AccountSnapshot:
         raise NotImplementedError("IBKR adapter fetch_account_snapshot not implemented")
 
-    def fetch_positions_snapshot(self, account_id: str) -> List[PositionSnapshot]:
+    def fetch_positions_snapshot(self, account_id: str) -> list[PositionSnapshot]:
         raise NotImplementedError("IBKR adapter fetch_positions_snapshot not implemented")
 
-    def fetch_open_orders(self, account_id: str) -> List[OrderSnapshot]:
+    def fetch_open_orders(self, account_id: str) -> list[OrderSnapshot]:
         raise NotImplementedError("IBKR adapter fetch_open_orders not implemented")
 
-    def fetch_recent_fills(self, account_id: str, since_ts: datetime) -> List[ExecutionFill]:
+    def fetch_recent_fills(self, account_id: str, since_ts: datetime) -> list[ExecutionFill]:
         raise NotImplementedError("IBKR adapter fetch_recent_fills not implemented")
 
-    def fetch_marketdata_meta(self, symbols: List[str]) -> List[MarketDataMeta]:
+    def fetch_marketdata_meta(self, symbols: list[str]) -> list[MarketDataMeta]:
         raise NotImplementedError("IBKR adapter fetch_marketdata_meta not implemented")

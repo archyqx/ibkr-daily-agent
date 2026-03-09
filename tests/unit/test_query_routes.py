@@ -1,11 +1,11 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from services.data_services.app.main import create_app
 from services.data_services.app.deps import get_repo
+from services.data_services.app.main import create_app
 
 
 class FakeRepo:
@@ -15,7 +15,7 @@ class FakeRepo:
     """
 
     def __init__(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self.event_id = uuid4()
         self.evidence_id = uuid4()
 

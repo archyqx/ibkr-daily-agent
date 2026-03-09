@@ -10,17 +10,17 @@
 
 # pyright: reportMissingImports=false
 
-import sys
-from pathlib import Path
-from datetime import datetime, timezone
 import logging
+import sys
+from datetime import datetime
+from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import streamlit as st
 import pandas as pd
+import streamlit as st
 from psycopg.rows import dict_row
 
 logging.basicConfig(level=logging.INFO)
@@ -41,9 +41,9 @@ def run_health_check() -> dict:
         from libs.monitoring.health_check import (
             check_ibkr_connection,
             check_openbb_connection,
-            check_tradingagents_connection,
-            check_redis_connection,
             check_postgres_connection,
+            check_redis_connection,
+            check_tradingagents_connection,
         )
 
         result = {}
@@ -281,7 +281,6 @@ st.subheader("📜 健康历史")
 
 # 从数据库读取健康历史记录
 try:
-    from libs.db import repo as db_repo
     from libs.db.connection import get_connection
 
     with get_connection() as conn:

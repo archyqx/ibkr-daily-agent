@@ -2,23 +2,23 @@
 
 # pyright: reportMissingImports=false
 
-import sys
-from pathlib import Path
-from datetime import date
 import re
+import sys
+from datetime import date
+from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+import pandas as pd
 import streamlit as st
 import yaml
-import pandas as pd
 
 from libs.alerts import AlertChannels, AlertDispatcher
 from libs.db.repo import latest_positions_snapshot
 from libs.execution.auto_control import AutoTradingController
-from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency, InvestStatus
+from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency
 from libs.settings import get_settings
 
 st.title("🤖 自动交易控制")
@@ -99,7 +99,7 @@ st.markdown("---")
 
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
-    with open(config_path, "r", encoding="utf-8") as file:
+    with open(config_path, encoding="utf-8") as file:
         config = yaml.safe_load(file) or {}
 else:
     config = {}
@@ -280,6 +280,7 @@ else:
             ):
                 try:
                     from pathlib import Path
+
                     from libs.settings import get_settings
 
                     env_file = Path(".env")
@@ -376,9 +377,9 @@ with col1:
     daily_trade_limit = st.number_input(
         "每日交易次数上限",
         value=int(limits.get("daily_trade_limit", 10)),
-        min_value=int(1),
-        max_value=int(100),
-        step=int(1),
+        min_value=1,
+        max_value=100,
+        step=1,
     )
 
 with col2:
@@ -786,9 +787,9 @@ with col2:
     daily_loss = st.number_input(
         "单日亏损告警 (%)",
         value=float(conditions.get("daily_loss_pct", 2.0)),
-        min_value=float(0.5),
-        max_value=float(10.0),
-        step=float(0.5),
+        min_value=0.5,
+        max_value=10.0,
+        step=0.5,
     )
 
 with col3:

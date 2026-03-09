@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, field_validator
 
 
 class BrokerSession(BaseModel):
@@ -17,8 +16,8 @@ class BrokerSession(BaseModel):
     client_id: int
     connected: bool
     started_at: datetime
-    last_heartbeat_at: Optional[datetime] = None
-    raw_json: Optional[Dict[str, object]] = None
+    last_heartbeat_at: datetime | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("mode")
     @classmethod
@@ -29,7 +28,7 @@ class BrokerSession(BaseModel):
 
     @field_validator("started_at", "last_heartbeat_at")
     @classmethod
-    def require_timezone(cls, value: Optional[datetime]) -> Optional[datetime]:
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return value
         if value.tzinfo is None or value.tzinfo.utcoffset(value) is None:
@@ -42,18 +41,18 @@ class AccountSnapshot(BaseModel):
     account_id: str
     ts: datetime
     base_currency: str
-    net_liquidation: Optional[float] = None
-    total_cash: Optional[float] = None
-    buying_power: Optional[float] = None
-    equity_with_loan: Optional[float] = None
-    init_margin_req: Optional[float] = None
-    maint_margin_req: Optional[float] = None
-    available_funds: Optional[float] = None
-    unrealized_pnl: Optional[float] = None
-    realized_pnl: Optional[float] = None
-    gross_position_value: Optional[float] = None
-    sma: Optional[float] = None
-    raw_json: Optional[Dict[str, object]] = None
+    net_liquidation: float | None = None
+    total_cash: float | None = None
+    buying_power: float | None = None
+    equity_with_loan: float | None = None
+    init_margin_req: float | None = None
+    maint_margin_req: float | None = None
+    available_funds: float | None = None
+    unrealized_pnl: float | None = None
+    realized_pnl: float | None = None
+    gross_position_value: float | None = None
+    sma: float | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("ts")
     @classmethod
@@ -68,19 +67,19 @@ class PositionSnapshot(BaseModel):
     account_id: str
     ts: datetime
     symbol: str
-    conid: Optional[int] = None
+    conid: int | None = None
     asset_class: str
-    exchange: Optional[str] = None
-    currency: Optional[str] = None
+    exchange: str | None = None
+    currency: str | None = None
     quantity: float
-    avg_cost: Optional[float] = None
-    market_price: Optional[float] = None
-    market_value: Optional[float] = None
-    unrealized_pnl: Optional[float] = None
-    realized_pnl: Optional[float] = None
-    sector: Optional[str] = None
-    beta: Optional[float] = None
-    raw_json: Optional[Dict[str, object]] = None
+    avg_cost: float | None = None
+    market_price: float | None = None
+    market_value: float | None = None
+    unrealized_pnl: float | None = None
+    realized_pnl: float | None = None
+    sector: str | None = None
+    beta: float | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("ts")
     @classmethod
@@ -94,17 +93,17 @@ class OrderSnapshot(BaseModel):
     order_id: UUID
     account_id: str
     ts: datetime
-    broker_order_id: Optional[str] = None
+    broker_order_id: str | None = None
     symbol: str
     side: str
     order_type: str
     tif: str
-    limit_price: Optional[float] = None
-    stop_price: Optional[float] = None
-    quantity: Optional[float] = None
+    limit_price: float | None = None
+    stop_price: float | None = None
+    quantity: float | None = None
     status: str
-    submitted_at: Optional[datetime] = None
-    raw_json: Optional[Dict[str, object]] = None
+    submitted_at: datetime | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("side")
     @classmethod
@@ -115,7 +114,7 @@ class OrderSnapshot(BaseModel):
 
     @field_validator("ts", "submitted_at")
     @classmethod
-    def require_timezone(cls, value: Optional[datetime]) -> Optional[datetime]:
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return value
         if value.tzinfo is None or value.tzinfo.utcoffset(value) is None:
@@ -127,15 +126,15 @@ class ExecutionFill(BaseModel):
     fill_id: UUID
     account_id: str
     ts: datetime
-    broker_order_id: Optional[str] = None
+    broker_order_id: str | None = None
     symbol: str
     side: str
     fill_qty: float
     fill_price: float
-    commission: Optional[float] = None
-    exchange: Optional[str] = None
-    liquidity_flag: Optional[str] = None
-    raw_json: Optional[Dict[str, object]] = None
+    commission: float | None = None
+    exchange: str | None = None
+    liquidity_flag: str | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("ts")
     @classmethod
@@ -151,9 +150,9 @@ class MarketDataMeta(BaseModel):
     ts: datetime
     is_realtime: bool
     is_delayed: bool
-    delayed_seconds: Optional[int] = None
-    source: Optional[str] = None
-    raw_json: Optional[Dict[str, object]] = None
+    delayed_seconds: int | None = None
+    source: str | None = None
+    raw_json: dict[str, object] | None = None
 
     @field_validator("ts")
     @classmethod

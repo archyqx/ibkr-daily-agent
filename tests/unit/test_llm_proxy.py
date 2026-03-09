@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from libs.llm.schemas import LLMMessage, LLMRequest
 from libs.llm.proxy import CLIProxyClient
+from libs.llm.schemas import LLMMessage, LLMRequest
 
 
 def test_cli_proxy_complete_returns_llm_response(monkeypatch):
@@ -30,8 +30,8 @@ def test_cli_proxy_complete_returns_llm_response(monkeypatch):
 
 def test_cli_proxy_complete_raises_when_cli_fails(monkeypatch):
     """CLI 返回非零退出码时抛出 RuntimeError。"""
-    from libs.llm.schemas import LLMMessage, LLMRequest
     from libs.llm.proxy import CLIProxyClient
+    from libs.llm.schemas import LLMMessage, LLMRequest
 
     req = LLMRequest(
         provider="openai",

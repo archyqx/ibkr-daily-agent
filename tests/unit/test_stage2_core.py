@@ -1,22 +1,23 @@
 """阶段 2 核心功能单元测试套件。"""
 
-import pytest
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
+
+import pytest
+
+from libs.discipline.scorer import DisciplineScorer
 
 # 导入被测试模块
 from libs.rebalancer.auto_invest_engine import (
     AutoInvestEngine,
     ExecutionConfig,
-    ExecutionStatus,
 )
 from libs.rebalancer.rebalance_engine import (
-    RebalanceEngine,
     RebalanceConfig,
+    RebalanceEngine,
     RebalanceFrequency,
 )
 from libs.tca.analyzer import TCAAnalyzer
-from libs.discipline.scorer import DisciplineScorer
 
 
 class TestAutoInvestEngine:
@@ -98,7 +99,7 @@ class TestRebalanceEngine:
             PositionSnapshot(
                 pos_id=uuid4(),
                 account_id="test-account",
-                ts=datetime.now(timezone.utc),
+                ts=datetime.now(UTC),
                 symbol="AAPL",
                 quantity=100,
                 market_value=15000.0,
@@ -107,7 +108,7 @@ class TestRebalanceEngine:
             PositionSnapshot(
                 pos_id=uuid4(),
                 account_id="test-account",
-                ts=datetime.now(timezone.utc),
+                ts=datetime.now(UTC),
                 symbol="GOOGL",
                 quantity=50,
                 market_value=7500.0,
@@ -179,7 +180,7 @@ class TestRebalanceEngine:
             PositionSnapshot(
                 pos_id=uuid4(),
                 account_id="test-account",
-                ts=datetime.now(timezone.utc),
+                ts=datetime.now(UTC),
                 symbol="AAPL",
                 quantity=100,
                 market_value=15000.0,
@@ -442,7 +443,7 @@ class TestDisciplineScorer:
             "trade_value": 10000.0,
             "position_pct": 10.0,
             "trade_time": "10:00",
-            "trade_date": datetime.now(timezone.utc),
+            "trade_date": datetime.now(UTC),
         }
         plan = {
             "side": "buy",
@@ -487,7 +488,7 @@ class TestDisciplineScorer:
                 "trade_value": 10000.0,
                 "position_pct": 10.0,
                 "trade_time": "10:00",
-                "trade_date": datetime.now(timezone.utc),
+                "trade_date": datetime.now(UTC),
             },
             plan={
                 "side": "buy",

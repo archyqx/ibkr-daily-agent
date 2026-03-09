@@ -47,13 +47,13 @@ class AutoTradingConfig:
     limits: TradeLimits = field(default_factory=TradeLimits)
 
     @classmethod
-    def from_yaml(cls, path: str = "configs/account_dna.yaml") -> "AutoTradingConfig":
+    def from_yaml(cls, path: str = "configs/account_dna.yaml") -> AutoTradingConfig:
         """从 YAML 文件加载配置。"""
         config_path = Path(path)
         if not config_path.exists():
             return cls()
 
-        with open(config_path, "r", encoding="utf-8") as file:
+        with open(config_path, encoding="utf-8") as file:
             data = yaml.safe_load(file) or {}
 
         auto_config = data.get("auto_trading", {})

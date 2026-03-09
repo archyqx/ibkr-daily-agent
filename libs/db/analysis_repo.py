@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from libs.db.connection import get_connection
@@ -55,8 +54,8 @@ def save_analysis(result: AnalysisResult) -> UUID:
 
 
 def get_latest_analysis(
-    symbol: str, account_type: Optional[str] = None
-) -> Optional[AnalysisResult]:
+    symbol: str, account_type: str | None = None
+) -> AnalysisResult | None:
     """获取标的最新分析结果。"""
     conn = get_connection()
     try:
@@ -115,9 +114,9 @@ def get_latest_analysis(
 
 
 def get_analysis_history(
-    symbol: Optional[str] = None,
-    account_type: Optional[str] = None,
-    decision: Optional[str] = None,
+    symbol: str | None = None,
+    account_type: str | None = None,
+    decision: str | None = None,
     limit: int = 100,
 ) -> list[AnalysisResult]:
     """获取分析历史记录。"""
@@ -200,7 +199,7 @@ def cleanup_expired_analysis(days: int = 90) -> int:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+            cutoff = datetime.now(UTC) - timedelta(days=days)
             cur.execute(
                 """
                 DELETE FROM analysis_results

@@ -23,7 +23,7 @@ def _load_openbb_config() -> dict[str, Any]:
     if not config_path.exists():
         return {}
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         return cfg.get("market_data", {}).get("openbb", {})
     except Exception:

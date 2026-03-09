@@ -4,6 +4,7 @@
 
 import sys
 from pathlib import Path
+
 import streamlit as st
 import yaml
 
@@ -46,7 +47,7 @@ def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
 # 加载现有配置
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f)
 else:
     config = {}
@@ -87,13 +88,13 @@ with col2:
     # 实盘/模拟盘切换（带二次确认）
     mode_label = "🟢 模拟交易模式 (Paper)" if env_paper_mode else "🔴 实盘交易模式 (Live)"
     mode_help = "开启=模拟盘 | 关闭=实盘（危险）"
-    
+
     paper_mode = st.toggle(
         mode_label,
         value=env_paper_mode,
         help=mode_help,
     )
-    
+
     # 如果切换到实盘模式，显示强烈警告并要求二次确认
     if not paper_mode:  # 实盘模式
         st.error("""
@@ -110,14 +111,14 @@ with col2:
         - 模拟盘：虚拟资金，无风险
         - 实盘：真实资金，盈亏自负
         """)
-        
+
         # 二次确认
         confirm_live = st.checkbox(
             "✅ 我已了解风险，确认使用实盘交易",
             key="confirm_live_trading",
             help="必须勾选此项才能启用实盘模式",
         )
-        
+
         if not confirm_live:
             st.warning("⚠️ 请勾选上方确认框以启用实盘模式")
             paper_mode = True  # 强制切回模拟盘
@@ -163,8 +164,9 @@ st.subheader("连接测试")
 if st.button("🔗 测试连接", type="primary"):
     with st.spinner("正在连接..."):
         try:
-            from ib_async import IB
             import subprocess
+
+            from ib_async import IB
 
             test_host = str(gateway_host)
             if test_host in ("127.0.0.1", "localhost"):
@@ -343,10 +345,10 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
         with col_a2:
             at_daily_trade_limit = st.number_input(
                 "每日交易次数上限",
-                min_value=int(1),
-                max_value=int(500),
+                min_value=1,
+                max_value=500,
                 value=int(auto_limits.get("daily_trade_limit", 10)),
-                step=int(1),
+                step=1,
                 key="cfg_at_daily_trade_limit",
             )
             at_single_trade_max = st.number_input(
@@ -442,10 +444,10 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
         with col_ac2:
             al_daily_loss = st.number_input(
                 "单日亏损阈值 (%)",
-                min_value=float(0.1),
-                max_value=float(50.0),
+                min_value=0.1,
+                max_value=50.0,
                 value=float(alert_cond.get("daily_loss_pct", 2.0)),
-                step=float(0.1),
+                step=0.1,
                 key="cfg_al_daily_loss",
             )
         with col_ac3:

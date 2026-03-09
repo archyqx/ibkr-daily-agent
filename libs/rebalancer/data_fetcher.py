@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timedelta
 import logging
-from typing import Optional
+from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
@@ -58,18 +56,18 @@ class RebalanceDataFetcher:
         """
         try:
             import yfinance as yf
-            
+
             ticker = yf.Ticker(symbol)
             hist = ticker.history(period=period)
-            
+
             if hist.empty:
                 raise ValueError(f"无法获取 {symbol} 的历史数据")
-            
+
             closes = hist['Close'].tolist()
             current_close = closes[-1]
             peak = max(closes)
             ma200 = RebalanceDataFetcher.calculate_ma200(closes) if len(closes) >= 200 else closes[-1]
-            
+
             return {
                 "symbol": symbol,
                 "close": current_close,
@@ -77,7 +75,7 @@ class RebalanceDataFetcher:
                 "peak": peak,
                 "history": closes,
             }
-            
+
         except ImportError:
             logger.warning("yfinance 未安装，使用模拟数据")
             return RebalanceDataFetcher._get_mock_data(symbol)

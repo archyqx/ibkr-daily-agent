@@ -2,15 +2,14 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 from uuid import uuid4
 
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "service": getattr(record, "service", None),
             "event": record.getMessage(),
@@ -21,7 +20,7 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload)
 
 
-def get_logger(name: str, service: Optional[str] = None) -> logging.Logger:
+def get_logger(name: str, service: str | None = None) -> logging.Logger:
     logger = logging.getLogger(name)
     if not logger.handlers:
         handler = logging.StreamHandler()

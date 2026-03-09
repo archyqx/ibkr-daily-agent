@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from libs.policy.gates import (
     GateResult,
@@ -14,8 +14,7 @@ from libs.policy.loader import load_policy
 from libs.policy.schemas import Policy
 from libs.schemas.odds import Odds
 
-
-DEFAULT_SECTOR_MAP: Dict[str, str] = {
+DEFAULT_SECTOR_MAP: dict[str, str] = {
     "AAPL": "Technology",
     "MSFT": "Technology",
     "NVDA": "Technology",
@@ -34,8 +33,8 @@ DEFAULT_SECTOR_MAP: Dict[str, str] = {
 
 @dataclass
 class CorrelationSummary:
-    avg_pairwise_corr: Optional[float]
-    warnings: List[str] = field(default_factory=list)
+    avg_pairwise_corr: float | None
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -47,7 +46,7 @@ class RiskEvaluation:
 
 
 def compute_sector_exposure(
-    positions: List[Position], sector_map: Optional[Dict[str, str]] = None
+    positions: list[Position], sector_map: dict[str, str] | None = None
 ) -> dict[str, Any]:
     if not positions:
         return {
@@ -58,7 +57,7 @@ def compute_sector_exposure(
         }
 
     merged_sector_map = {**DEFAULT_SECTOR_MAP, **(sector_map or {})}
-    raw_exposure: Dict[str, float] = {}
+    raw_exposure: dict[str, float] = {}
 
     total_pct = sum(max(float(position.pct), 0.0) for position in positions)
     if total_pct > 0:
@@ -97,7 +96,7 @@ def compute_sector_exposure(
         }
 
     top_sector, top_weight_pct = max(exposure_pct.items(), key=lambda item: item[1])
-    warnings: List[str] = []
+    warnings: list[str] = []
     if top_weight_pct > 40.0:
         warnings.append(
             f"行业集中度偏高：{top_sector} 占比 {top_weight_pct:.2f}%（阈值 40%）"
@@ -114,8 +113,8 @@ def compute_sector_exposure(
 class RiskEngine:
     def __init__(
         self,
-        policy: Optional[Policy] = None,
-        sector_map: Optional[Dict[str, str]] = None,
+        policy: Policy | None = None,
+        sector_map: dict[str, str] | None = None,
     ) -> None:
         self.policy = policy or load_policy()
         self.sector_map = sector_map or {}
@@ -124,7 +123,7 @@ class RiskEngine:
         self,
         odds: Odds,
         snapshot: PortfolioSnapshot,
-        proposal: Optional[TradeProposal] = None,
+        proposal: TradeProposal | None = None,
     ) -> RiskEvaluation:
         resolved_proposal = proposal or self._odds_to_default_proposal(odds)
         gate_result = run_pretrade_gate(self.policy, resolved_proposal, snapshot)
@@ -145,7 +144,7 @@ class RiskEngine:
 
     def _odds_to_default_proposal(self, odds: Odds) -> TradeProposal:
         side = "sell" if odds.direction == "down" else "buy"
-        tags: List[str] = []
+        tags: list[str] = []
         if odds.impact_score >= 80 and odds.direction == "up":
             tags.append("chase")
         return TradeProposal(
@@ -162,7 +161,7 @@ class RiskEngine:
     def _build_correlation_summary(
         self, snapshot: PortfolioSnapshot, sector_exposure: dict[str, Any]
     ) -> CorrelationSummary:
-        warnings: List[str] = []
+        warnings: list[str] = []
         top_weight = float(sector_exposure.get("top_weight_pct", 0.0))
         top_sector = sector_exposure.get("top_sector")
 

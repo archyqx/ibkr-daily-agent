@@ -1,12 +1,13 @@
 """阶段 2 集成测试套件。"""
 
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from libs.rebalancer.auto_invest_engine import AutoInvestEngine, ExecutionConfig
-from libs.rebalancer.rebalance_engine import RebalanceEngine, RebalanceConfig
-from libs.tca.analyzer import TCAAnalyzer
+import pytest
+
 from libs.discipline.scorer import DisciplineScorer
+from libs.rebalancer.auto_invest_engine import AutoInvestEngine, ExecutionConfig
+from libs.rebalancer.rebalance_engine import RebalanceConfig, RebalanceEngine
+from libs.tca.analyzer import TCAAnalyzer
 
 
 class TestInvestToTCAWorkflow:
@@ -19,10 +20,10 @@ class TestInvestToTCAWorkflow:
         invest_engine = AutoInvestEngine(config=invest_config, use_db=False)
 
         # 2. 创建定投计划（模拟）
-        from libs.rebalancer.auto_invest import InvestPlan, InvestStatus, InvestFrequency
-
-        from datetime import date, datetime, timezone
+        from datetime import date, datetime
         from uuid import uuid4
+
+        from libs.rebalancer.auto_invest import InvestFrequency, InvestPlan, InvestStatus
 
         plan = InvestPlan(
             plan_id=uuid4(),
@@ -33,12 +34,12 @@ class TestInvestToTCAWorkflow:
             start_date=date.today(),
             end_date=None,
             status=InvestStatus.ACTIVE,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
 
+
         from libs.rebalancer.auto_invest_engine import ExecutionResult, ExecutionStatus
-        from decimal import Decimal
 
         result = ExecutionResult(
             success=True,
@@ -85,7 +86,7 @@ class TestInvestToTCAWorkflow:
                 "trade_value": result.filled_amount,
                 "position_pct": 5.0,
                 "trade_time": "10:00",
-                "trade_date": datetime.now(timezone.utc),
+                "trade_date": datetime.now(UTC),
             },
             plan={
                 "side": "buy",
@@ -117,15 +118,16 @@ class TestRebalanceToTCAWorkflow:
         rebalance_engine = RebalanceEngine(config=rebalance_config, use_db=False)
 
         # 2. 创建模拟持仓
-        from libs.schemas.broker import PositionSnapshot
+        from datetime import datetime
         from uuid import uuid4
-        from datetime import datetime, timezone
+
+        from libs.schemas.broker import PositionSnapshot
 
         portfolio = [
             PositionSnapshot(
                 pos_id=uuid4(),
                 account_id="test-account",
-                ts=datetime.now(timezone.utc),
+                ts=datetime.now(UTC),
                 symbol="AAPL",
                 asset_class="STK",
                 quantity=100,
@@ -134,7 +136,7 @@ class TestRebalanceToTCAWorkflow:
             PositionSnapshot(
                 pos_id=uuid4(),
                 account_id="test-account",
-                ts=datetime.now(timezone.utc),
+                ts=datetime.now(UTC),
                 symbol="GOOGL",
                 asset_class="STK",
                 quantity=50,
@@ -219,7 +221,7 @@ class TestMultiTradeDisciplineWorkflow:
                 "trade_value": 10000.0,
                 "position_pct": 10.0,
                 "trade_time": "10:00",
-                "trade_date": datetime.now(timezone.utc),
+                "trade_date": datetime.now(UTC),
             },
             {
                 "order_id": "trade-2",
@@ -231,7 +233,7 @@ class TestMultiTradeDisciplineWorkflow:
                 "trade_value": 7500.0,
                 "position_pct": 7.5,
                 "trade_time": "11:00",
-                "trade_date": datetime.now(timezone.utc),
+                "trade_date": datetime.now(UTC),
             },
             {
                 "order_id": "trade-3",
@@ -243,7 +245,7 @@ class TestMultiTradeDisciplineWorkflow:
                 "trade_value": 10000.0,
                 "position_pct": 10.0,
                 "trade_time": "14:00",
-                "trade_date": datetime.now(timezone.utc),
+                "trade_date": datetime.now(UTC),
             },
         ]
 
@@ -293,7 +295,7 @@ class TestSchedulerJobIntegration:
 
     def test_scheduler_job_registration(self):
         """测试 Scheduler 任务注册。"""
-        from libs.scheduler.task_executor import ScheduledTaskExecutor, get_executor
+        from libs.scheduler.task_executor import get_executor
 
         executor = get_executor()
 

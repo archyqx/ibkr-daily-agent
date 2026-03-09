@@ -1,4 +1,3 @@
-from uuid import uuid4
 
 from libs.data_services_domain.contracts import IngestResult
 from libs.data_services_domain.service import ingest_rss_feed

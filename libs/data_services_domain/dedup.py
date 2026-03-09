@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Optional
 from urllib.parse import urlparse
 
 
@@ -10,7 +9,7 @@ def normalize_title(title: str) -> str:
     return re.sub(r"\s+", " ", title or "").strip().lower()
 
 
-def normalize_url(url: Optional[str]) -> str:
+def normalize_url(url: str | None) -> str:
     if not url:
         return ""
     parsed = urlparse(url.strip())
@@ -20,11 +19,11 @@ def normalize_url(url: Optional[str]) -> str:
 
 def build_dedup_key(
     title: str,
-    canonical_url: Optional[str],
-    published_at: Optional[str],
-    source_name: Optional[str],
-    guid: Optional[str] = None,
-    item_id: Optional[str] = None,
+    canonical_url: str | None,
+    published_at: str | None,
+    source_name: str | None,
+    guid: str | None = None,
+    item_id: str | None = None,
 ) -> str:
     source = (source_name or "").strip().lower()
     if guid:

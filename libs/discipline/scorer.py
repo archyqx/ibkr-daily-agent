@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 @dataclass
@@ -15,9 +15,9 @@ class DisciplineScore:
     """纪律评分。"""
 
     score_id: UUID = field(default_factory=uuid4)
-    order_id: Optional[str] = None
+    order_id: str | None = None
     symbol: str = ""
-    trade_date: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    trade_date: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     # 分项评分 (0-100)
     plan_adherence_score: float = 0.0  # 计划依从性
@@ -38,17 +38,17 @@ class DisciplineScore:
     violation_count: int = 0
 
     # 情绪标签
-    emotion_tag: Optional[str] = None  # chase_high, falling_knife, revenge_trading
+    emotion_tag: str | None = None  # chase_high, falling_knife, revenge_trading
 
     # 时间戳
-    scored_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    scored_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 class DisciplineScoreSchema(BaseModel):
     """纪律评分 Schema（用于数据库存储）。"""
 
     score_id: UUID
-    order_id: Optional[str]
+    order_id: str | None
     symbol: str
     trade_date: datetime
     plan_adherence_score: float
@@ -61,7 +61,7 @@ class DisciplineScoreSchema(BaseModel):
     risk_respect_weight: float
     rule_violations: list[str]
     violation_count: int
-    emotion_tag: Optional[str]
+    emotion_tag: str | None
     scored_at: datetime
 
     class Config:
@@ -134,7 +134,7 @@ class DisciplineScorer:
     def calculate_execution_quality_score(
         self,
         trade: dict[str, Any],
-        benchmark_vwap: Optional[float] = None,
+        benchmark_vwap: float | None = None,
     ) -> float:
         """
         计算执行质量评分。
@@ -292,7 +292,7 @@ class DisciplineScorer:
         trade: dict[str, Any],
         plan: dict[str, Any],
         policy: dict[str, Any],
-        benchmark_vwap: Optional[float] = None,
+        benchmark_vwap: float | None = None,
     ) -> DisciplineScore:
         """
         评估单笔交易。
@@ -332,7 +332,7 @@ class DisciplineScorer:
         score = DisciplineScore(
             order_id=order_id,
             symbol=symbol,
-            trade_date=trade.get("trade_date", datetime.now(timezone.utc)),
+            trade_date=trade.get("trade_date", datetime.now(UTC)),
             plan_adherence_score=plan_adherence_score,
             execution_quality_score=execution_quality_score,
             risk_respect_score=risk_respect_score,

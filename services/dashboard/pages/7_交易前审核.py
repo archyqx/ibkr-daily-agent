@@ -2,13 +2,14 @@
 
 # pyright: reportMissingImports=false
 
-import streamlit as st
-import pandas as pd
-from datetime import datetime, timezone
-from pathlib import Path
-import sys
-import yaml
 import logging
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+import yaml
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
@@ -31,7 +32,7 @@ def load_account_config():
     """加载账户配置"""
     config_path = Path("configs/account_dna.yaml")
     if config_path.exists():
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     return {}
 
@@ -232,8 +233,8 @@ with st.spinner("正在执行交易前审核..."):
 
         # 2. DNA 合规检查（真实服务调用）
         from libs.execution.dna_compliance import (
-            DNAComplianceService,
             ComplianceCheckResult,
+            DNAComplianceService,
         )
 
         try:
@@ -270,8 +271,8 @@ with st.spinner("正在执行交易前审核..."):
 
         # 3. TradingAgents 分析（真实服务调用）
         from libs.tradingagents_adapter.analyzer import (
-            TradingAgentsAnalyzer,
             AnalysisResult,
+            TradingAgentsAnalyzer,
         )
 
         try:

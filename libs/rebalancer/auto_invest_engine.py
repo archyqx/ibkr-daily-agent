@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Any, Literal, Optional
+from typing import Any
 from uuid import UUID, uuid4
 
 from libs.broker.ibkr_adapter import IBKRAdapter, IBKROrderError, IBKRValidationError
 from libs.db import repo as db_repo
-from libs.rebalancer.auto_invest import InvestExecution, InvestPlan, InvestStatus
+from libs.rebalancer.auto_invest import InvestPlan, InvestStatus
 
 logger = logging.getLogger(__name__)
 
@@ -48,13 +48,13 @@ class ExecutionResult:
     """执行结果。"""
 
     success: bool
-    execution_id: Optional[UUID] = None
-    order_id: Optional[str] = None
+    execution_id: UUID | None = None
+    order_id: str | None = None
     filled_shares: float = 0.0
     filled_price: float = 0.0
     filled_amount: float = 0.0
     status: ExecutionStatus = ExecutionStatus.PENDING
-    error_message: Optional[str] = None
+    error_message: str | None = None
     retry_count: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -76,8 +76,8 @@ class AutoInvestEngine:
 
     def __init__(
         self,
-        ibkr_adapter: Optional[IBKRAdapter] = None,
-        config: Optional[ExecutionConfig] = None,
+        ibkr_adapter: IBKRAdapter | None = None,
+        config: ExecutionConfig | None = None,
         use_db: bool = True,
     ):
         self.ibkr = ibkr_adapter
@@ -141,7 +141,7 @@ class AutoInvestEngine:
 
     def _execute_with_retry(self, plan: InvestPlan) -> ExecutionResult:
         """带重试的执行。"""
-        last_error: Optional[str] = None
+        last_error: str | None = None
 
         for attempt in range(1, self.config.retry_attempts + 1):
             try:
@@ -293,7 +293,7 @@ class AutoInvestEngine:
         symbol: str,
         quantity: float,
         order_type: OrderType,
-        limit_price: Optional[float] = None,
+        limit_price: float | None = None,
     ) -> ExecutionResult:
         """下单。"""
         try:
@@ -366,7 +366,7 @@ class AutoInvestEngine:
                 status=ExecutionStatus.FAILED,
             )
 
-    def _get_fill_info(self, order_id: Optional[str]) -> dict[str, float]:
+    def _get_fill_info(self, order_id: str | None) -> dict[str, float]:
         """获取成交信息。"""
         # 简化实现，实际应从 IBKR API 获取
         return {
@@ -390,7 +390,7 @@ class AutoInvestEngine:
                 "executed_shares": result.filled_shares,
                 "executed_price": result.filled_price,
                 "executed_amount": result.filled_amount,
-                "executed_at": datetime.now(timezone.utc),
+                "executed_at": datetime.now(UTC),
                 "status": "success",
                 "error_message": None,
             }
@@ -399,7 +399,7 @@ class AutoInvestEngine:
             # 更新计划执行计数
             plan.executed_count += 1
             plan.total_invested += result.filled_amount
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
 
             # 检查是否完成
             if plan.max_executions and plan.executed_count >= plan.max_executions:
@@ -432,7 +432,7 @@ class AutoInvestEngine:
                 "executed_shares": 0.0,
                 "executed_price": 0.0,
                 "executed_amount": 0.0,
-                "executed_at": datetime.now(timezone.utc),
+                "executed_at": datetime.now(UTC),
                 "status": "failed",
                 "error_message": result.error_message,
             }
@@ -443,7 +443,7 @@ class AutoInvestEngine:
             logger.error(f"记录失败执行结果失败：{e}")
 
     def get_pending_executions(
-        self, target_date: Optional[date] = None
+        self, target_date: date | None = None
     ) -> list[tuple[InvestPlan, date]]:
         """获取待执行的定投计划。"""
         from libs.rebalancer.auto_invest import AutoInvestPlanner

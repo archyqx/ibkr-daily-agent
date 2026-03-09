@@ -2,16 +2,15 @@
 
 # pyright: reportMissingImports=false
 
-import streamlit as st
 import os
 from pathlib import Path
 
+import streamlit as st
 import yaml
-
 
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
 else:
     config = {}
@@ -46,10 +45,10 @@ with col_yf_1:
 with col_yf_2:
     yfinance_lookback = st.number_input(
         "回看天数",
-        min_value=int(60),
-        max_value=int(1000),
+        min_value=60,
+        max_value=1000,
         value=int(yfinance_cfg.get("lookback_days", 252)),
-        step=int(1),
+        step=1,
         disabled=not yfinance_enabled,
     )
 

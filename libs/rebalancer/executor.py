@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from libs.schemas.execution import OrderIntent
@@ -20,7 +20,7 @@ def generate_orders(
         orders.append(
             OrderIntent(
                 intent_id=uuid4(),
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 account_id=account_id,
                 symbol=symbol,
                 side="buy" if delta > 0 else "sell",

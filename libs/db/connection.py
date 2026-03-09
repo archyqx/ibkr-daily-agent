@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
-from typing import Dict
 
 import psycopg
 
 
-def conn_params() -> Dict[str, object]:
+def conn_params() -> dict[str, object]:
     return {
         "host": os.getenv("POSTGRES_HOST", "localhost"),
         "port": int(os.getenv("POSTGRES_PORT", "5432")),

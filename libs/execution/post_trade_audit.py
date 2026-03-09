@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
-from typing import Any, Optional
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
-from libs.broker.ibkr_adapter import IBKRAdapter, ExecutionFill
-from libs.db import repo as db_repo
 from libs.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -42,7 +40,7 @@ class ComplianceCheck:
     rule: str
     passed: bool
     message: str
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
 @dataclass
@@ -54,12 +52,12 @@ class PostTradeAuditReport:
     symbol: str
     side: str
     quantity: float
-    limit_price: Optional[float]
+    limit_price: float | None
     filled_price: float
     filled_amount: float
 
     # 执行质量
-    slippage: Optional[SlippageAnalysis]
+    slippage: SlippageAnalysis | None
 
     # 合规检查
     compliance_checks: list[ComplianceCheck]
@@ -96,7 +94,7 @@ class PostTradeAuditReport:
 class PostTradeAuditor:
     """交易后审计器。"""
 
-    def __init__(self, settings: Optional[Any] = None):
+    def __init__(self, settings: Any | None = None):
         self.settings = settings or get_settings()
 
     def audit(
@@ -104,9 +102,9 @@ class PostTradeAuditor:
         symbol: str,
         side: str,
         quantity: float,
-        limit_price: Optional[float],
+        limit_price: float | None,
         filled_price: float,
-        filled_at: Optional[datetime] = None,
+        filled_at: datetime | None = None,
     ) -> PostTradeAuditReport:
         """
         执行交易后审计。
@@ -146,7 +144,7 @@ class PostTradeAuditor:
 
         return PostTradeAuditReport(
             audit_id=uuid4(),
-            timestamp=filled_at or datetime.now(timezone.utc),
+            timestamp=filled_at or datetime.now(UTC),
             symbol=symbol,
             side=side,
             quantity=quantity,
@@ -161,10 +159,10 @@ class PostTradeAuditor:
 
     def _analyze_slippage(
         self,
-        limit_price: Optional[float],
+        limit_price: float | None,
         filled_price: float,
         side: str,
-    ) -> Optional[SlippageAnalysis]:
+    ) -> SlippageAnalysis | None:
         """分析滑点。"""
         if not limit_price:
             return None
@@ -214,7 +212,7 @@ class PostTradeAuditor:
 
     def _check_price_limit(
         self,
-        limit_price: Optional[float],
+        limit_price: float | None,
         filled_price: float,
         side: str,
     ) -> ComplianceCheck:
@@ -284,7 +282,7 @@ class PostTradeAuditor:
 
             import yaml
 
-            with open(config_path, "r", encoding="utf-8") as f:
+            with open(config_path, encoding="utf-8") as f:
                 config = yaml.safe_load(f) or {}
 
             # 检查单笔限额
@@ -331,7 +329,7 @@ class PostTradeAuditor:
 
     def _calculate_overall_score(
         self,
-        slippage: Optional[SlippageAnalysis],
+        slippage: SlippageAnalysis | None,
         compliance_checks: list[ComplianceCheck],
     ) -> float:
         """计算总体评分（0-100）。"""
@@ -357,7 +355,7 @@ class PostTradeAuditor:
 
     def _generate_summary(
         self,
-        slippage: Optional[SlippageAnalysis],
+        slippage: SlippageAnalysis | None,
         compliance_checks: list[ComplianceCheck],
         score: float,
     ) -> str:
@@ -396,9 +394,9 @@ def post_trade_audit(
     symbol: str,
     side: str,
     quantity: float,
-    limit_price: Optional[float],
+    limit_price: float | None,
     filled_price: float,
-    filled_at: Optional[datetime] = None,
+    filled_at: datetime | None = None,
 ) -> PostTradeAuditReport:
     """
     交易后审计入口函数。

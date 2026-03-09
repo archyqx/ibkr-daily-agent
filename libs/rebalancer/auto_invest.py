@@ -5,13 +5,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
 import calendar
+import logging
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 from enum import Enum
 from typing import Literal, cast
 from uuid import UUID, uuid4
-import logging
 
 from libs.db import repo as db_repo
 
@@ -216,7 +216,7 @@ class AutoInvestPlanner:
         if end_date and end_date < start_date:
             raise ValueError("结束日期不能早于开始日期")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         plan = InvestPlan(
             plan_id=uuid4(),
             name=name,
@@ -259,7 +259,7 @@ class AutoInvestPlanner:
         plan = self._plans.get(plan_id)
         if plan and plan.status == InvestStatus.ACTIVE:
             plan.status = InvestStatus.PAUSED
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
             self._persist_plan(plan)
         return plan
 
@@ -268,7 +268,7 @@ class AutoInvestPlanner:
         plan = self._plans.get(plan_id)
         if plan and plan.status == InvestStatus.PAUSED:
             plan.status = InvestStatus.ACTIVE
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
             self._persist_plan(plan)
         return plan
 
@@ -277,7 +277,7 @@ class AutoInvestPlanner:
         plan = self._plans.get(plan_id)
         if plan:
             plan.status = InvestStatus.CANCELLED
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
             self._persist_plan(plan)
         return plan
 
@@ -286,7 +286,7 @@ class AutoInvestPlanner:
         plan = self._plans.get(plan_id)
         if plan:
             plan.status = InvestStatus.COMPLETED
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
             self._persist_plan(plan)
         return plan
 
@@ -319,20 +319,20 @@ class AutoInvestPlanner:
             try:
                 from libs.broker.ibkr_adapter import IBKRAdapter
                 from libs.settings import get_settings
-                
+
                 settings = get_settings()
                 ibkr = IBKRAdapter(
                     host=settings.ibkr_gateway_host,
                     port=settings.ibkr_gateway_port_auto,
                     client_id=settings.ibkr_client_id,
                 )
-                
+
                 # 连接 IBKR
                 ibkr.connect()
-                
+
                 # 获取所有挂单
                 open_orders = ibkr.fetch_open_orders()
-                
+
                 # 取消与此计划相关的挂单（通过标的匹配）
                 cancelled_count = 0
                 for order in open_orders:
@@ -349,15 +349,15 @@ class AutoInvestPlanner:
                             logger.warning(
                                 f"Failed to cancel order {order.order_id}: {cancel_error}"
                             )
-                
+
                 # 断开连接
                 ibkr.disconnect()
-                
+
                 if cancelled_count > 0:
                     logger.info(
                         f"Cancelled {cancelled_count} open orders for plan {plan.name}"
                     )
-                    
+
             except ImportError:
                 logger.warning(
                     "IBKR adapter not available, skipping order cancellation"
@@ -401,7 +401,7 @@ class AutoInvestPlanner:
             executed_shares=executed_shares,
             executed_price=executed_price,
             executed_amount=executed_amount,
-            executed_at=datetime.now(timezone.utc),
+            executed_at=datetime.now(UTC),
             status=status,
             error_message=error_message,
         )
@@ -409,7 +409,7 @@ class AutoInvestPlanner:
         if status == "success":
             plan.executed_count += 1
             plan.total_invested += executed_amount
-            plan.updated_at = datetime.now(timezone.utc)
+            plan.updated_at = datetime.now(UTC)
 
             if plan.max_executions and plan.executed_count >= plan.max_executions:
                 plan.status = InvestStatus.COMPLETED

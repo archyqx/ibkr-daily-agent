@@ -1,17 +1,17 @@
 """Evidence Pack 模块单元测试。"""
 
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+from libs.evidence.synthesizer import DecisionSynthesizer
 from libs.schemas.evidence_pack import (
+    AgentOpinion,
+    DecisionFactors,
     EvidenceItem,
     EvidencePack,
     EvidenceSource,
     EvidenceTier,
-    AgentOpinion,
     SynthesisResult,
-    DecisionFactors,
 )
-from libs.evidence.synthesizer import DecisionSynthesizer
 
 
 class TestEvidenceItem:
@@ -24,7 +24,7 @@ class TestEvidenceItem:
             source=EvidenceSource.OPENBB,
             item_type="price",
             value=172.5,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
 
         assert item.tier == EvidenceTier.TIER_0
@@ -39,7 +39,7 @@ class TestEvidenceItem:
             source=EvidenceSource.TRADINGAGENTS,
             item_type="ta_decision",
             value="buy",
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             confidence=0.85,
         )
 
@@ -56,7 +56,7 @@ class TestEvidenceItem:
             source=EvidenceSource.OPENBB,
             item_type="price",
             value=100.0,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
         assert not recent_item.is_expired(max_age_seconds=3600)
 
@@ -66,7 +66,7 @@ class TestEvidenceItem:
             source=EvidenceSource.OPENBB,
             item_type="price",
             value=100.0,
-            timestamp=datetime.now(timezone.utc) - timedelta(hours=2),
+            timestamp=datetime.now(UTC) - timedelta(hours=2),
         )
         assert old_item.is_expired(max_age_seconds=3600)
 
@@ -91,14 +91,14 @@ class TestEvidencePack:
             source=EvidenceSource.OPENBB,
             item_type="price",
             value=172.5,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
         rsi_item = EvidenceItem(
             tier=EvidenceTier.TIER_1,
             source=EvidenceSource.LOCAL_CALC,
             item_type="rsi",
             value=65.0,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
 
         pack.add_item(price_item)
@@ -116,7 +116,7 @@ class TestEvidencePack:
                 source=EvidenceSource.OPENBB,
                 item_type="price",
                 value=172.5,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
         pack.add_item(
@@ -125,7 +125,7 @@ class TestEvidencePack:
                 source=EvidenceSource.LOCAL_CALC,
                 item_type="rsi",
                 value=65.0,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
         pack.add_item(
@@ -134,7 +134,7 @@ class TestEvidencePack:
                 source=EvidenceSource.TRADINGAGENTS,
                 item_type="ta_decision",
                 value="buy",
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
                 confidence=0.85,
             )
         )
@@ -153,7 +153,7 @@ class TestEvidencePack:
                 source=EvidenceSource.OPENBB,
                 item_type="price",
                 value=170.0,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
         pack.add_item(
@@ -162,7 +162,7 @@ class TestEvidencePack:
                 source=EvidenceSource.OPENBB,
                 item_type="price",
                 value=172.5,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
 
@@ -185,7 +185,7 @@ class TestEvidencePack:
                     "unrealized_pnl": 2250.0,
                     "pct": 25.0,
                 },
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
 
@@ -244,7 +244,7 @@ class TestDecisionSynthesizer:
                 source=EvidenceSource.TRADINGAGENTS,
                 item_type="ta_decision",
                 value="buy",
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
                 confidence=0.85,
             )
         )
@@ -267,7 +267,7 @@ class TestDecisionSynthesizer:
                 source=EvidenceSource.OPENBB,
                 item_type="price",
                 value=172.5,
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
         pack.add_item(
@@ -282,7 +282,7 @@ class TestDecisionSynthesizer:
                     "unrealized_pnl": 2250.0,
                     "pct": 25.0,
                 },
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
             )
         )
         pack.add_item(
@@ -291,7 +291,7 @@ class TestDecisionSynthesizer:
                 source=EvidenceSource.TRADINGAGENTS,
                 item_type="ta_decision",
                 value="buy",
-                timestamp=datetime.now(timezone.utc),
+                timestamp=datetime.now(UTC),
                 confidence=0.85,
             )
         )

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -15,15 +15,15 @@ class OrderIntent(BaseModel):
     side: Literal["buy", "sell"]
     order_type: Literal["LMT", "MKT"]
     tif: Literal["DAY", "GTC"]
-    limit_price: Optional[float] = None
-    quantity: Optional[float] = None
-    notional: Optional[float] = None
-    portfolio_pct: Optional[float] = None
-    strategy_tag: Optional[str] = None
-    playbook_id: Optional[str] = None
-    gate_result_id: Optional[UUID] = None
+    limit_price: float | None = None
+    quantity: float | None = None
+    notional: float | None = None
+    portfolio_pct: float | None = None
+    strategy_tag: str | None = None
+    playbook_id: str | None = None
+    gate_result_id: UUID | None = None
     status: Literal["proposed", "approved", "sent", "cancelled", "rejected", "filled"]
-    reason_text: Optional[str] = None
+    reason_text: str | None = None
 
     @field_validator("created_at")
     @classmethod
@@ -38,7 +38,7 @@ class OrderEvent(BaseModel):
     intent_id: UUID
     ts: datetime
     event_type: Literal["submitted", "modified", "cancelled", "rejected"]
-    payload: Optional[Dict[str, object]] = Field(default=None)
+    payload: dict[str, object] | None = Field(default=None)
 
     @field_validator("ts")
     @classmethod
@@ -54,9 +54,9 @@ class Fill(BaseModel):
     ts: datetime
     fill_qty: float
     fill_price: float
-    venue: Optional[str] = None
-    commission: Optional[float] = None
-    liquidity_flag: Optional[str] = None
+    venue: str | None = None
+    commission: float | None = None
+    liquidity_flag: str | None = None
 
     @field_validator("ts")
     @classmethod

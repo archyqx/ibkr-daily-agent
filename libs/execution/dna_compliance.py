@@ -1,21 +1,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from datetime import UTC, datetime
+from typing import Any, Literal
 from uuid import uuid4
 
 import yaml
-from pydantic import BaseModel
 
 from libs.account.account_type_mapper import AccountTypeMapper
 from libs.db import repo as db_repo
 from libs.policy.gates import (
-    GateResult,
     PortfolioSnapshot,
-    Position as GatePosition,
     TradeProposal,
     run_pretrade_gate,
+)
+from libs.policy.gates import (
+    Position as GatePosition,
 )
 from libs.policy.schemas import Policy
 from libs.schemas.gate_audit import GateEvaluation
@@ -37,9 +37,9 @@ class ComplianceCheckResult:
     warnings: list[str] = field(default_factory=list)
 
     # 影响分析
-    pre_trade_snapshot: Optional[dict] = None
-    post_trade_estimate: Optional[dict] = None
-    position_impact: Optional[dict] = None
+    pre_trade_snapshot: dict | None = None
+    post_trade_estimate: dict | None = None
+    position_impact: dict | None = None
 
     # DNA 约束
     dna_violations: list[str] = field(default_factory=list)
@@ -50,10 +50,10 @@ class ComplianceCheckResult:
     confidence: float = 1.0
 
 
-dna_compliance_service_instance: Optional["DNAComplianceService"] = None
+dna_compliance_service_instance: DNAComplianceService | None = None
 
 
-def get_dna_compliance_service() -> "DNAComplianceService":
+def get_dna_compliance_service() -> DNAComplianceService:
     """获取 DNA 合规服务单例。"""
     global dna_compliance_service_instance
     if dna_compliance_service_instance is None:
@@ -66,14 +66,14 @@ class DNAComplianceService:
 
     def __init__(self, config_path: str = "configs/account_dna.yaml"):
         self.config_path = config_path
-        self._policy: Optional[Policy] = None
+        self._policy: Policy | None = None
         self._account_mapper = AccountTypeMapper(config_path)
         self._load_policy()
 
     def _load_policy(self) -> None:
         """加载 DNA 策略配置。"""
         try:
-            with open(self.config_path, "r", encoding="utf-8") as f:
+            with open(self.config_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             self._policy = Policy.model_validate(data)
         except Exception:
@@ -90,7 +90,7 @@ class DNAComplianceService:
         current_positions: list[dict],
         current_cash: float,
         nav: float,
-        tags: Optional[list[str]] = None,
+        tags: list[str] | None = None,
     ) -> ComplianceCheckResult:
         """检查订单是否符合 DNA 规则。"""
         if self._policy is None:
@@ -193,7 +193,7 @@ class DNAComplianceService:
                 hard_blocks=all_hard_blocks,
                 soft_blocks=all_soft_blocks,
                 mode=snapshot.mode,
-                triggered_at=datetime.now(timezone.utc),
+                triggered_at=datetime.now(UTC),
             )
             db_repo.insert_gate_evaluation(gate_evaluation.model_dump(mode="json"))
         except Exception as e:
@@ -270,7 +270,7 @@ class DNAComplianceService:
         """生成合规检查报告。"""
         return {
             "order_id": result.order_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "status": "PASS" if result.passed else "FAIL",
             "summary": {
                 "symbol": result.symbol,
@@ -302,7 +302,7 @@ def check_order_compliance(
     current_positions: list[dict],
     current_cash: float,
     nav: float,
-    tags: Optional[list[str]] = None,
+    tags: list[str] | None = None,
 ) -> ComplianceCheckResult:
     """便捷函数：检查订单合规性。"""
     service = get_dna_compliance_service()

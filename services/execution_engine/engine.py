@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from libs.schemas.execution import OrderIntent
 
@@ -92,7 +92,7 @@ class ExecutionEngine:
         """生成订单意图（MVP 阶段不执行真实订单）。"""
         return OrderIntent(
             intent_id=uuid4(),
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             account_id=account_id,
             symbol=symbol,
             side=side,

@@ -3,8 +3,8 @@
 import importlib.util
 import os
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
 import yaml
@@ -18,7 +18,7 @@ st.markdown("集中配置 OpenBB provider、外部 key、TradingAgents 模型参
 
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
 else:
     config = {}
@@ -63,10 +63,10 @@ with tab1:
             )
         cache_ttl = st.number_input(
             "缓存 TTL (秒)",
-            min_value=int(60),
-            max_value=int(3600),
+            min_value=60,
+            max_value=3600,
             value=int(openbb_cfg.get("cache_ttl_seconds", 300)),
-            step=int(1),
+            step=1,
             disabled=not openbb_enabled,
         )
 
@@ -202,10 +202,10 @@ with tab2:
         with col_ta2:
             ta_timeout = st.number_input(
                 "超时（秒）",
-                min_value=int(30),
-                max_value=int(900),
+                min_value=30,
+                max_value=900,
                 value=int(ta_cfg.get("timeout_seconds", 240)),
-                step=int(1),
+                step=1,
                 help="API 请求超时时间",
             )
 
@@ -339,7 +339,7 @@ with tab5:
     st.subheader("高级 YAML 编辑")
     st.caption("直接编辑完整的 account_dna.yaml 配置文件")
 
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         current_yaml = yaml.safe_load(f) or {}
 
     yaml_text = st.text_area(

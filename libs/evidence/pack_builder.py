@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime, timedelta
 
 from libs.broker.ibkr_adapter import IBKRAdapter
 from libs.data_services_domain.openbb_adapter import OpenBBAdapter
@@ -23,9 +22,9 @@ class EvidencePackBuilder:
 
     def __init__(
         self,
-        openbb: Optional[OpenBBAdapter] = None,
-        ibkr: Optional[IBKRAdapter] = None,
-        ta_analyzer: Optional[TradingAgentsAnalyzer] = None,
+        openbb: OpenBBAdapter | None = None,
+        ibkr: IBKRAdapter | None = None,
+        ta_analyzer: TradingAgentsAnalyzer | None = None,
     ):
         self.openbb = openbb or OpenBBAdapter()
         self.ibkr = ibkr
@@ -37,7 +36,7 @@ class EvidencePackBuilder:
         include_tier0: bool = True,
         include_tier1: bool = True,
         include_tier2: bool = True,
-        account_id: Optional[str] = None,
+        account_id: str | None = None,
     ) -> EvidencePack:
         """
         构建完整 Evidence Pack。
@@ -52,7 +51,7 @@ class EvidencePackBuilder:
         Returns:
             EvidencePack: 结构化证据包
         """
-        pack = EvidencePack(symbol=symbol, asof=datetime.now(timezone.utc))
+        pack = EvidencePack(symbol=symbol, asof=datetime.now(UTC))
 
         tasks = []
 
@@ -85,7 +84,7 @@ class EvidencePackBuilder:
         return pack
 
     async def _fetch_tier0(
-        self, symbol: str, account_id: Optional[str] = None
+        self, symbol: str, account_id: str | None = None
     ) -> list[EvidenceItem]:
         """
         获取客观事实（Tier 0）。
@@ -96,7 +95,7 @@ class EvidencePackBuilder:
         - 历史价格序列（用于计算）
         """
         items: list[EvidenceItem] = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         # 1. 最新价格（OpenBB）
         try:
@@ -188,7 +187,7 @@ class EvidencePackBuilder:
         - MA20 / MA50 / MA200
         """
         items: list[EvidenceItem] = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         try:
             # 获取历史价格（需要至少 200 天用于 MA200）
@@ -323,7 +322,7 @@ class EvidencePackBuilder:
         - TradingAgents 完整分析（解构为多 Agent 意见）
         """
         items: list[EvidenceItem] = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         try:
             # 运行 TradingAgents 分析
@@ -382,7 +381,7 @@ class EvidencePackBuilder:
             return 0.0
         return (position.market_value or 0) / total_value * 100
 
-    def _calculate_rsi(self, close: "pd.Series", period: int = 14) -> float:
+    def _calculate_rsi(self, close: pd.Series, period: int = 14) -> float:
         """计算 RSI（Wilder 平滑法）。"""
         import pandas as pd
 
@@ -403,8 +402,8 @@ class EvidencePackBuilder:
         return float(rsi.iloc[-1]) if not pd.isna(rsi.iloc[-1]) else float("nan")
 
     def _calculate_macd(
-        self, close: "pd.Series"
-    ) -> Optional[tuple[float, float, float]]:
+        self, close: pd.Series
+    ) -> tuple[float, float, float] | None:
         """计算 MACD (12, 26, 9)。"""
         import pandas as pd
 
@@ -425,8 +424,8 @@ class EvidencePackBuilder:
         )
 
     def _calculate_bollinger_bands(
-        self, close: "pd.Series"
-    ) -> Optional[tuple[float, float, float]]:
+        self, close: pd.Series
+    ) -> tuple[float, float, float] | None:
         """计算布林带 (20, 2)。"""
         import pandas as pd
 

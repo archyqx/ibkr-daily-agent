@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 
-from libs.broker.ibkr_adapter import IBKRAdapter, IBKRConnectionError
-from libs.db import repo as db_repo
+from libs.broker.ibkr_adapter import IBKRAdapter
 from libs.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -21,7 +20,7 @@ class CheckResult:
     name: str
     passed: bool
     message: str
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
 @dataclass
@@ -60,7 +59,7 @@ class PreTradeCheckReport:
 class PreTradeChecker:
     """下单前检查器。"""
 
-    def __init__(self, ibkr_adapter: Optional[IBKRAdapter] = None):
+    def __init__(self, ibkr_adapter: IBKRAdapter | None = None):
         self.ibkr = ibkr_adapter
         self.settings = get_settings()
 
@@ -69,7 +68,7 @@ class PreTradeChecker:
         symbol: str,
         side: str,
         quantity: float,
-        limit_price: Optional[float] = None,
+        limit_price: float | None = None,
     ) -> PreTradeCheckReport:
         """
         执行下单前检查。
@@ -104,7 +103,7 @@ class PreTradeChecker:
 
         return PreTradeCheckReport(
             passed=passed,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             symbol=symbol,
             side=side,
             quantity=quantity,
@@ -116,7 +115,7 @@ class PreTradeChecker:
         self,
         side: str,
         quantity: float,
-        limit_price: Optional[float],
+        limit_price: float | None,
     ) -> CheckResult:
         """检查账户余额是否足够。"""
         try:
@@ -251,7 +250,7 @@ class PreTradeChecker:
 
             import yaml
 
-            with open(config_path, "r", encoding="utf-8") as f:
+            with open(config_path, encoding="utf-8") as f:
                 config = yaml.safe_load(f) or {}
 
             # 获取 Beta 限制
@@ -278,7 +277,7 @@ class PreTradeChecker:
         """检查市场环境（VIX、交易时段等）。"""
         try:
             # 检查是否在交易时段
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             hour = now.hour
 
             # 美股交易时段：美东时间 9:30-16:00（简化为 UTC 14:30-21:00）
@@ -313,7 +312,7 @@ class PreTradeChecker:
     def _check_order_reasonableness(
         self,
         quantity: float,
-        limit_price: Optional[float],
+        limit_price: float | None,
     ) -> CheckResult:
         """检查订单合理性（价格偏离、数量等）。"""
         try:
@@ -341,7 +340,7 @@ class PreTradeChecker:
             if config_path.exists():
                 import yaml
 
-                with open(config_path, "r", encoding="utf-8") as f:
+                with open(config_path, encoding="utf-8") as f:
                     config = yaml.safe_load(f) or {}
 
                 limits = config.get("auto_trading", {}).get("limits", {})
@@ -377,7 +376,7 @@ def pre_trade_check(
     symbol: str,
     side: str,
     quantity: float,
-    limit_price: Optional[float] = None,
+    limit_price: float | None = None,
     use_db: bool = True,
 ) -> PreTradeCheckReport:
     """

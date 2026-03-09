@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
-from typing import Optional, Tuple
 from uuid import UUID
 
 
@@ -11,7 +10,7 @@ def encode_cursor(ts: datetime, uid: UUID) -> str:
     return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("utf-8")
 
 
-def decode_cursor(cursor: Optional[str]) -> Optional[Tuple[datetime, UUID]]:
+def decode_cursor(cursor: str | None) -> tuple[datetime, UUID] | None:
     if not cursor:
         return None
     try:

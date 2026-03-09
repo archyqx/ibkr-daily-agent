@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 import yaml
 
@@ -11,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_POLICY_PATH = BASE_DIR / "configs" / "account_dna.yaml"
 
 
-def load_policy(path: Optional[Path] = None) -> Policy:
+def load_policy(path: Path | None = None) -> Policy:
     policy_path = Path(path) if path else DEFAULT_POLICY_PATH
     if not policy_path.exists():
         raise FileNotFoundError(f"Policy YAML not found: {policy_path}")

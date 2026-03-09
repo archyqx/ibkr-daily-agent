@@ -1,7 +1,7 @@
 """Gate 评估与 Post-Trade 审计数据模型。"""
 
-from datetime import datetime, timezone
-from typing import Literal, Optional
+from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
@@ -27,7 +27,7 @@ class GateEvaluation(BaseModel):
     mode: Literal["normal", "defensive", "de_risk"] = "normal"
 
     # 时间戳
-    triggered_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    triggered_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Config:
         arbitrary_types_allowed = True
@@ -56,13 +56,13 @@ class PostTradeAudit(BaseModel):
 
     # 纪律评分
     discipline_score: float = Field(ge=0.0, le=1.0, default=1.0)
-    emotion_tag: Optional[str] = None  # 情绪标签（如 chase_high, falling_knife）
+    emotion_tag: str | None = None  # 情绪标签（如 chase_high, falling_knife）
 
     # 规则违反
     rule_violations: list[str] = Field(default_factory=list)
 
     # 时间戳
-    scanned_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    scanned_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Config:
         arbitrary_types_allowed = True

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import socket
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 import redis
 
@@ -34,7 +33,7 @@ def check_ibkr_connection(
     host: str = "127.0.0.1", port: int = 4002, timeout: float = 2.0
 ) -> HealthStatus:
     """检查 IBKR Gateway/TWS 连接状态。"""
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     try:
         # 尝试建立 socket 连接
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -42,7 +41,7 @@ def check_ibkr_connection(
         result = sock.connect_ex((host, port))
         sock.close()
 
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000
 
         if result == 0:
@@ -62,7 +61,7 @@ def check_ibkr_connection(
                 last_checked=end,
             )
     except Exception as e:
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         return HealthStatus(
             name="IBKR Gateway",
             status="unhealthy",
@@ -74,7 +73,7 @@ def check_ibkr_connection(
 
 def check_openbb_connection() -> HealthStatus:
     """检查 OpenBB 平台可用性。"""
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     try:
         from libs.data_services_domain.openbb_adapter import OpenBBAdapter
 
@@ -82,7 +81,7 @@ def check_openbb_connection() -> HealthStatus:
         # 尝试获取 SPY 数据作为健康检查
         data = adapter.get_historical_price(symbol="SPY", start_date="2026-02-01")
 
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000
 
         if data and len(data) > 0:
@@ -102,7 +101,7 @@ def check_openbb_connection() -> HealthStatus:
                 last_checked=end,
             )
     except Exception as e:
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         return HealthStatus(
             name="OpenBB Platform",
             status="unhealthy",
@@ -114,13 +113,13 @@ def check_openbb_connection() -> HealthStatus:
 
 def check_tradingagents_connection() -> HealthStatus:
     """检查 TradingAgents 可用性。"""
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     try:
         import importlib.util
 
         spec = importlib.util.find_spec("tradingagents")
         if spec is None:
-            end = datetime.now(timezone.utc)
+            end = datetime.now(UTC)
             return HealthStatus(
                 name="TradingAgents",
                 status="unhealthy",
@@ -134,7 +133,7 @@ def check_tradingagents_connection() -> HealthStatus:
 
         analyzer = TradingAgentsAnalyzer(llm_provider="openai")
 
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000
 
         return HealthStatus(
@@ -145,7 +144,7 @@ def check_tradingagents_connection() -> HealthStatus:
             last_checked=end,
         )
     except Exception as e:
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         return HealthStatus(
             name="TradingAgents",
             status="unhealthy",
@@ -157,7 +156,7 @@ def check_tradingagents_connection() -> HealthStatus:
 
 def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthStatus:
     """检查 Redis 连接状态（包括内存使用）。"""
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     try:
         r = redis.Redis(host=host, port=port, socket_connect_timeout=2)
         r.ping()
@@ -167,7 +166,7 @@ def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthS
         used_memory = info.get("used_memory_human", "N/A")
         used_memory_peak = info.get("used_memory_peak_human", "N/A")
 
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000
 
         return HealthStatus(
@@ -178,7 +177,7 @@ def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthS
             last_checked=end,
         )
     except Exception as e:
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         return HealthStatus(
             name="Redis Cache",
             status="unhealthy",
@@ -190,7 +189,7 @@ def check_redis_connection(host: str = "localhost", port: int = 6379) -> HealthS
 
 def check_postgres_connection() -> HealthStatus:
     """检查 PostgreSQL 连接状态（包括连接数）。"""
-    start = datetime.now(timezone.utc)
+    start = datetime.now(UTC)
     try:
         from libs.db.connection import get_connection
 
@@ -208,7 +207,7 @@ def check_postgres_connection() -> HealthStatus:
                 total_connections = row[0] if row else 0
                 active_connections = row[1] if row else 0
 
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000
 
         return HealthStatus(
@@ -220,7 +219,7 @@ def check_postgres_connection() -> HealthStatus:
             # 额外信息（通过 message 传递）
         )
     except Exception as e:
-        end = datetime.now(timezone.utc)
+        end = datetime.now(UTC)
         return HealthStatus(
             name="PostgreSQL",
             status="unhealthy",
@@ -261,7 +260,7 @@ def get_system_health() -> SystemHealth:
     return SystemHealth(
         overall=overall,
         components=components,
-        checked_at=datetime.now(timezone.utc),
+        checked_at=datetime.now(UTC),
     )
 
 

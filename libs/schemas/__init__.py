@@ -1,10 +1,12 @@
 from libs.schemas.broker import (
     AccountSnapshot,
     BrokerSession,
-    ExecutionFill as BrokerExecutionFill,
     MarketDataMeta,
     OrderSnapshot,
     PositionSnapshot,
+)
+from libs.schemas.broker import (
+    ExecutionFill as BrokerExecutionFill,
 )
 from libs.schemas.event import Event
 from libs.schemas.evidence import Evidence

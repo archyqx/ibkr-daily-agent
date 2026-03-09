@@ -1,11 +1,12 @@
+from libs.policy.loader import load_policy
 from libs.policy.schemas import (
+    DNA,
     Account,
     AuditScoring,
     BehavioralProfile,
     BrokerConfig,
     BrokerIBKR,
     Constraints,
-    DNA,
     DrawdownLimits,
     ExecutionPlaybook,
     ExecutionPolicy,
@@ -18,7 +19,6 @@ from libs.policy.schemas import (
     RegimeRules,
     RiskPolicy,
 )
-from libs.policy.loader import load_policy
 
 __all__ = [
     "Account",

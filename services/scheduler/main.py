@@ -6,16 +6,14 @@ import logging
 import signal
 import sys
 import time
-from datetime import datetime, timezone
-from typing import Optional
 
 from libs.scheduler.task_executor import (
     ScheduledTaskExecutor,
     get_executor,
-    run_daily_analysis,
-    run_rebalance_check,
     run_auto_invest,
+    run_daily_analysis,
     run_post_trade_scan,
+    run_rebalance_check,
 )
 
 logging.basicConfig(
@@ -29,7 +27,7 @@ class SchedulerService:
     """Scheduler 服务进程。"""
 
     def __init__(self):
-        self.executor: Optional[ScheduledTaskExecutor] = None
+        self.executor: ScheduledTaskExecutor | None = None
         self._running = False
         self._setup_signal_handlers()
 

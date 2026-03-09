@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,40 +14,40 @@ class TradeProposal(BaseModel):
     side: Literal["buy", "sell"]
     size_type: Literal["shares", "notional", "portfolio_pct"]
     size_value: float
-    limit_price: Optional[float] = None
+    limit_price: float | None = None
     thesis: str
     invalidation: str
     time_horizon_days: int
-    tags: List[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
 
 
 class Position(BaseModel):
     symbol: str
     notional: float
     pct: float
-    sector: Optional[str] = None
-    beta: Optional[float] = None
+    sector: str | None = None
+    beta: float | None = None
 
 
 class PortfolioSnapshot(BaseModel):
     nav: float
     cash: float
-    positions: List[Position] = Field(default_factory=list)
+    positions: list[Position] = Field(default_factory=list)
     mode: Literal["normal", "defensive", "de_risk"] = "normal"
 
 
 @dataclass
 class GateResult:
     allowed: bool
-    hard_blocks: List[str] = field(default_factory=list)
-    soft_blocks: List[str] = field(default_factory=list)
-    requires_ack: List[str] = field(default_factory=list)
-    requires_event_plan: List[str] = field(default_factory=list)
+    hard_blocks: list[str] = field(default_factory=list)
+    soft_blocks: list[str] = field(default_factory=list)
+    requires_ack: list[str] = field(default_factory=list)
+    requires_event_plan: list[str] = field(default_factory=list)
     mode: Literal["normal", "defensive", "de_risk"] = "normal"
     reason: str = ""
 
 
-def cash_ratio_below_min(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[str]:
+def cash_ratio_below_min(policy: Policy, snapshot: PortfolioSnapshot) -> str | None:
     min_cash_ratio = 0.0
     try:
         min_cash_ratio = float(policy.dna.constraints.max_net_exposure_pct)
@@ -63,7 +63,7 @@ def cash_ratio_below_min(policy: Policy, snapshot: PortfolioSnapshot) -> Optiona
 
 def exceeds_max_single_position(
     policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot
-) -> Optional[str]:
+) -> str | None:
     max_single = policy.dna.constraints.max_single_position_pct
 
     def proposed_pct() -> float:
@@ -82,25 +82,25 @@ def exceeds_max_single_position(
     return None
 
 
-def risk_mode_disallow_new_positions(snapshot: PortfolioSnapshot) -> Optional[str]:
+def risk_mode_disallow_new_positions(snapshot: PortfolioSnapshot) -> str | None:
     if snapshot.mode in {"defensive", "de_risk"}:
         return f"new positions blocked in mode {snapshot.mode}"
     return None
 
 
-def chase_high_detector(proposal: TradeProposal) -> Optional[str]:
+def chase_high_detector(proposal: TradeProposal) -> str | None:
     if "chase" in [tag.lower() for tag in proposal.tags]:
         return "proposal flagged as chase_high by tag"
     return None
 
 
-def falling_knife_detector(proposal: TradeProposal) -> Optional[str]:
+def falling_knife_detector(proposal: TradeProposal) -> str | None:
     if "falling_knife" in [tag.lower() for tag in proposal.tags]:
         return "proposal flagged as falling_knife by tag"
     return None
 
 
-def check_gross_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[str]:
+def check_gross_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> str | None:
     """检查总暴露限制。"""
     constraints = policy.dna.constraints
     current_gross = sum(p.notional for p in snapshot.positions if p.notional > 0)
@@ -111,7 +111,7 @@ def check_gross_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optiona
     return None
 
 
-def check_net_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[str]:
+def check_net_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> str | None:
     """检查净暴露限制。"""
     constraints = policy.dna.constraints
     current_long = sum(p.notional for p in snapshot.positions if p.notional > 0)
@@ -127,7 +127,7 @@ def check_net_exposure(policy: Policy, snapshot: PortfolioSnapshot) -> Optional[
 
 def check_earnings_window(
     symbol: str, days_window: int = 5
-) -> tuple[bool, Optional[str]]:
+) -> tuple[bool, str | None]:
     """检查是否在财报窗口期内。
 
     TODO: 集成真实财报日历数据源
@@ -138,7 +138,7 @@ def check_earnings_window(
     return False, None
 
 
-def earnings_within_days(proposal: TradeProposal, days: int = 2) -> Optional[str]:
+def earnings_within_days(proposal: TradeProposal, days: int = 2) -> str | None:
     """检查是否在财报窗口期内。"""
     in_window, message = check_earnings_window(proposal.symbol, days)
     if in_window:
@@ -150,8 +150,8 @@ def check_topup_frequency_by_asset_class(
     policy: Policy,
     proposal: TradeProposal,
     snapshot: PortfolioSnapshot,
-    last_trades: Optional[List[dict]] = None,
-) -> Optional[str]:
+    last_trades: list[dict] | None = None,
+) -> str | None:
     """检查补仓频率是否违反资产类别限制。
 
     Args:
@@ -163,7 +163,7 @@ def check_topup_frequency_by_asset_class(
     Returns:
         如果违反限制则返回原因字符串，否则返回 None
     """
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
     topup_rules = policy.pretrade_gate.asset_class_topup_rules
 
@@ -238,10 +238,10 @@ def check_topup_frequency_by_asset_class(
 def run_pretrade_gate(
     policy: Policy, proposal: TradeProposal, snapshot: PortfolioSnapshot
 ) -> GateResult:
-    hard_blocks: List[str] = []
-    soft_blocks: List[str] = []
-    requires_ack: List[str] = []
-    requires_event_plan: List[str] = []
+    hard_blocks: list[str] = []
+    soft_blocks: list[str] = []
+    requires_ack: list[str] = []
+    requires_event_plan: list[str] = []
 
     checks = {
         "cash_ratio_below_min": cash_ratio_below_min(policy, snapshot),

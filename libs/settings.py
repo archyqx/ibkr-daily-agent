@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,9 +20,9 @@ class AppSettings(BaseSettings):
 
     ibkr_mode: str = "paper"
     ibkr_gateway_host: str = "127.0.0.1"
-    ibkr_gateway_port: Optional[int] = None
+    ibkr_gateway_port: int | None = None
     ibkr_client_id: int = 1
-    ibkr_account_id: Optional[str] = None
+    ibkr_account_id: str | None = None
 
     @property
     def ibkr_gateway_port_auto(self) -> int:
@@ -35,9 +34,9 @@ class AppSettings(BaseSettings):
     yfinance_default_benchmark: str = "SPY"
     yfinance_lookback_days: int = 252
 
-    openai_api_key: Optional[str] = None
-    gemini_api_key: Optional[str] = None
-    xai_api_key: Optional[str] = None
+    openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    xai_api_key: str | None = None
 
     output_dir: str = "out"
     timezone: str = "UTC"

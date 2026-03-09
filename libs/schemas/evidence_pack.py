@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
@@ -39,8 +39,8 @@ class EvidenceItem(BaseModel):
     source: EvidenceSource
     item_type: str  # "price", "pe_ratio", "rsi", "ta_decision" 等
     value: Any  # 证据值（具体类型由 item_type 决定）
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    confidence: Optional[float] = Field(
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    confidence: float | None = Field(
         default=None, ge=0.0, le=1.0, description="仅 Tier 2 需要"
     )
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -52,7 +52,7 @@ class EvidenceItem(BaseModel):
         """检查证据是否过期（默认 1 小时）。"""
         if self.timestamp.tzinfo is None:
             return False
-        age = (datetime.now(timezone.utc) - self.timestamp).total_seconds()
+        age = (datetime.now(UTC) - self.timestamp).total_seconds()
         return age > max_age_seconds
 
 
@@ -61,7 +61,7 @@ class EvidencePack(BaseModel):
 
     id: UUID = Field(default_factory=uuid4)
     symbol: str
-    asof: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    asof: datetime = Field(default_factory=lambda: datetime.now(UTC))
     items: list[EvidenceItem] = Field(default_factory=list)
 
     class Config:
@@ -83,7 +83,7 @@ class EvidencePack(BaseModel):
         """获取主观判断（Tier 2）。"""
         return [i for i in self.items if i.tier == EvidenceTier.TIER_2]
 
-    def get_latest_price(self) -> Optional[float]:
+    def get_latest_price(self) -> float | None:
         """获取最新价格（Tier 0）。"""
         price_items = [
             i
@@ -96,7 +96,7 @@ class EvidencePack(BaseModel):
         price_items.sort(key=lambda x: x.timestamp, reverse=True)
         return price_items[0].value
 
-    def get_user_position(self) -> Optional[dict[str, Any]]:
+    def get_user_position(self) -> dict[str, Any] | None:
         """获取用户持仓信息（Tier 0）。"""
         position_items = [
             i
@@ -146,7 +146,7 @@ class SynthesisResult(BaseModel):
 
     id: UUID = Field(default_factory=uuid4)
     symbol: str
-    synthesis_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    synthesis_time: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     # 多 Agent 意见
     agent_opinions: list[AgentOpinion] = Field(default_factory=list)
@@ -162,7 +162,7 @@ class SynthesisResult(BaseModel):
     neutral_factors: list[str] = Field(default_factory=list)
 
     # 结合用户持仓的建议
-    user_position_context: Optional[dict[str, Any]] = None
+    user_position_context: dict[str, Any] | None = None
     action_recommendation: str = ""  # 具体操作建议（考虑用户现有仓位）
 
     # 风险等级

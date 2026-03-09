@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
 
 
 @dataclass
@@ -80,8 +79,8 @@ def calculate_relative_threshold(
 
 
 def check_portfolio_rebalance(
-    holdings: Dict[str, float],
-    targets: Dict[str, float],
+    holdings: dict[str, float],
+    targets: dict[str, float],
     threshold_pct: float = 5.0,
     alert_threshold_pct: float = 3.5,
 ) -> list[ThresholdResult]:
