@@ -10,7 +10,7 @@ import yaml
 
 def calculate_max_drawdown(stock_pct, risk_type):
     """根据股票仓位和风险类型计算合理的最大回撤。
-    
+
     逻辑：
     - 股票历史最大回撤约 50-60%
     - 根据股票仓位比例计算基础回撤
@@ -76,18 +76,11 @@ def calculate_allocation(goal, risk, preferences, cash_ratio):
     }
 
 
-def generate_recommendation_v2(
-    goal, risk, preferences, frequency, cash_ratio, rebalance_threshold
-):
+def generate_recommendation_v2(goal, risk, preferences, frequency, cash_ratio, rebalance_threshold):
     """生成推荐配置（v2 版本）。"""
 
     allocation = calculate_allocation(goal, risk, preferences, cash_ratio)
     stock_details = allocation["stock_details"]
-    stock_str = (
-        " + ".join([f"{k}({v * 100:.1f}%)" for k, v in stock_details.items()])
-        if stock_details
-        else "股票基金"
-    )
 
     rec = {
         "account_type": "长线账户",
@@ -105,11 +98,7 @@ def generate_recommendation_v2(
         else "semi-annually",
         "rebalance_threshold": rebalance_threshold,
         "max_beta": 0.8 if "保守" in risk else 1.0 if "稳健" in risk else 1.3,
-        "expected_return": "5-7%"
-        if "保守" in risk
-        else "8-10%"
-        if "稳健" in risk
-        else "12-15%",
+        "expected_return": "5-7%" if "保守" in risk else "8-10%" if "稳健" in risk else "12-15%",
         "max_drawdown": calculate_max_drawdown(allocation["stock"], risk),
     }
 
@@ -427,9 +416,7 @@ elif st.session_state.step == 5:
         if recommendation["stock_details"]:
             stock_cols = st.columns(min(len(recommendation["stock_details"]), 5))
             new_stock_alloc = {}
-            for idx, (symbol, pct) in enumerate(
-                recommendation["stock_details"].items()
-            ):
+            for idx, (symbol, pct) in enumerate(recommendation["stock_details"].items()):
                 with stock_cols[idx % len(stock_cols)]:
                     new_pct = st.number_input(
                         f"{symbol} (%)",
