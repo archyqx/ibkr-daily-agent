@@ -145,9 +145,7 @@ class AutoInvestEngine:
 
         for attempt in range(1, self.config.retry_attempts + 1):
             try:
-                logger.info(
-                    f"执行定投计划，尝试 {attempt}/{self.config.retry_attempts}"
-                )
+                logger.info(f"执行定投计划，尝试 {attempt}/{self.config.retry_attempts}")
 
                 result = self._execute_single_order(plan)
 
@@ -264,9 +262,7 @@ class AutoInvestEngine:
             adapter = OpenBBAdapter()
             prices = adapter.get_historical_price(
                 symbol,
-                start_date=(datetime.now().date() - timedelta(days=1)).strftime(
-                    "%Y-%m-%d"
-                ),
+                start_date=(datetime.now().date() - timedelta(days=1)).strftime("%Y-%m-%d"),
             )
 
             if prices and len(prices) > 0:
@@ -315,9 +311,7 @@ class AutoInvestEngine:
 
             # 获取 broker 订单 ID
             broker_order_id = (
-                str(order_snapshot.broker_order_id)
-                if order_snapshot.broker_order_id
-                else None
+                str(order_snapshot.broker_order_id) if order_snapshot.broker_order_id else None
             )
 
             if limit_price:
@@ -326,29 +320,6 @@ class AutoInvestEngine:
                 )
             else:
                 logger.info(f"市价单已提交：{broker_order_id} - {symbol} {quantity}股")
-
-            return ExecutionResult(
-                success=True,
-                order_id=broker_order_id,
-                status=ExecutionStatus.SUBMITTED,
-            )
-
-            # 获取 broker 订单 ID
-            broker_order_id = (
-                order_result.broker_order_id if order_result.broker_order_id else None
-            )
-
-            logger.info(
-                f"订单已提交：{broker_order_id} - {symbol} {quantity}股 @ ${limit_price:.2f}"
-                if limit_price
-                else f"订单已提交：{broker_order_id} - {symbol} {quantity}股"
-            )
-
-            return ExecutionResult(
-                success=True,
-                order_id=broker_order_id,
-                status=ExecutionStatus.SUBMITTED,
-            )
 
         except IBKRValidationError as e:
             logger.error(f"订单验证失败：{e}")
@@ -374,9 +345,7 @@ class AutoInvestEngine:
             "price": 0.0,
         }
 
-    def _record_successful_execution(
-        self, plan: InvestPlan, result: ExecutionResult
-    ) -> None:
+    def _record_successful_execution(self, plan: InvestPlan, result: ExecutionResult) -> None:
         """记录成功执行。"""
         if not self._use_db:
             return
@@ -416,9 +385,7 @@ class AutoInvestEngine:
         except Exception as e:
             logger.error(f"记录执行结果失败：{e}")
 
-    def _record_failed_execution(
-        self, plan: InvestPlan, result: ExecutionResult
-    ) -> None:
+    def _record_failed_execution(self, plan: InvestPlan, result: ExecutionResult) -> None:
         """记录失败执行。"""
         if not self._use_db:
             return
