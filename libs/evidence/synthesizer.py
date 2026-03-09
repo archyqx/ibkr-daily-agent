@@ -80,9 +80,7 @@ class DecisionSynthesizer:
         consensus_strength = self._assess_consensus(agent_opinions)
 
         # 7. 结合用户持仓生成操作建议
-        user_position = (
-            evidence_pack.get_user_position() if include_user_position else None
-        )
+        user_position = evidence_pack.get_user_position() if include_user_position else None
         action_recommendation = self._generate_action_recommendation(
             decision=final_decision,
             confidence=final_confidence,
@@ -123,9 +121,7 @@ class DecisionSynthesizer:
             full_report=full_report,
         )
 
-    def _extract_agent_opinions(
-        self, tier2_opinions: list[EvidenceItem]
-    ) -> list[AgentOpinion]:
+    def _extract_agent_opinions(self, tier2_opinions: list[EvidenceItem]) -> list[AgentOpinion]:
         """从 Tier 2 证据中提取各 Agent 意见。"""
         agent_opinions = []
 
@@ -138,9 +134,7 @@ class DecisionSynthesizer:
                         opinion=item.value,  # "buy", "sell", "hold"
                         confidence=item.confidence or 0.5,
                         reasoning=item.metadata.get("report", "")[:500],
-                        key_metrics={
-                            "risk_level": item.metadata.get("risk_level", "medium")
-                        },
+                        key_metrics={"risk_level": item.metadata.get("risk_level", "medium")},
                     )
                 )
 
@@ -309,7 +303,6 @@ class DecisionSynthesizer:
 
         # 有持仓，细化建议
         shares = user_position.get("shares", 0)
-        cost = user_position.get("cost", 0)
         pct = user_position.get("pct", 0)
 
         if decision == "buy":
@@ -321,10 +314,7 @@ class DecisionSynthesizer:
             elif pct < 25:
                 return f"建议小幅加仓（当前仓位 {pct:.1f}%）。注意控制单票仓位上限。"
             else:
-                return (
-                    f"虽然看涨，但当前仓位已重（{pct:.1f}%）。"
-                    f"建议持有现有仓位，不宜继续加仓。"
-                )
+                return f"虽然看涨，但当前仓位已重（{pct:.1f}%）。建议持有现有仓位，不宜继续加仓。"
 
         elif decision == "sell":
             unrealized_pnl = user_position.get("unrealized_pnl", 0)
@@ -367,8 +357,7 @@ class DecisionSynthesizer:
             lines.append("## AI 代理意见")
             for op in agent_opinions:
                 lines.append(
-                    f"- **{op.agent_name}**: {op.opinion.upper()} "
-                    f"(置信度 {op.confidence:.0%})"
+                    f"- **{op.agent_name}**: {op.opinion.upper()} (置信度 {op.confidence:.0%})"
                 )
                 lines.append(f"  - 理由：{op.reasoning[:100]}...")
             lines.append("")
@@ -427,9 +416,7 @@ class DecisionSynthesizer:
 
         # 3. Agent 意见置信度
         if agent_opinions:
-            avg_confidence = sum(op.confidence for op in agent_opinions) / len(
-                agent_opinions
-            )
+            avg_confidence = sum(op.confidence for op in agent_opinions) / len(agent_opinions)
             if avg_confidence < 0.5:
                 risk_score += 1
 

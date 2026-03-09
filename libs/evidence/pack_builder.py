@@ -83,9 +83,7 @@ class EvidencePackBuilder:
 
         return pack
 
-    async def _fetch_tier0(
-        self, symbol: str, account_id: str | None = None
-    ) -> list[EvidenceItem]:
+    async def _fetch_tier0(self, symbol: str, account_id: str | None = None) -> list[EvidenceItem]:
         """
         获取客观事实（Tier 0）。
 
@@ -157,12 +155,8 @@ class EvidencePackBuilder:
                                 "shares": float(user_position.quantity),
                                 "cost": float(user_position.avg_cost or 0),
                                 "market_value": float(user_position.market_value or 0),
-                                "unrealized_pnl": float(
-                                    user_position.unrealized_pnl or 0
-                                ),
-                                "pct": self._calculate_position_pct(
-                                    user_position, positions
-                                ),
+                                "unrealized_pnl": float(user_position.unrealized_pnl or 0),
+                                "pct": self._calculate_position_pct(user_position, positions),
                             },
                             timestamp=now,
                             metadata={
@@ -198,9 +192,7 @@ class EvidencePackBuilder:
             )
 
             if not price_data or len(price_data) < 14:
-                print(
-                    f"数据不足（{len(price_data) if price_data else 0} 条），跳过技术指标计算"
-                )
+                print(f"数据不足（{len(price_data) if price_data else 0} 条），跳过技术指标计算")
                 return items
 
             # 转换为 pandas Series（简化计算）
@@ -247,9 +239,7 @@ class EvidencePackBuilder:
                             "fast_period": 12,
                             "slow_period": 26,
                             "signal_period": 9,
-                            "trend": self._macd_signal(
-                                float(macd_line), float(signal_line)
-                            ),
+                            "trend": self._macd_signal(float(macd_line), float(signal_line)),
                         },
                     )
                 )
@@ -275,9 +265,7 @@ class EvidencePackBuilder:
                             "position": self._bb_position(
                                 current_price, float(upper), float(lower), float(middle)
                             ),
-                            "bandwidth": float((upper - lower) / middle)
-                            if middle != 0
-                            else 0,
+                            "bandwidth": float((upper - lower) / middle) if middle != 0 else 0,
                         },
                     )
                 )
@@ -297,9 +285,7 @@ class EvidencePackBuilder:
                             timestamp=now,
                             metadata={
                                 "period": period,
-                                "signal": "above"
-                                if current_price > ma_value
-                                else "below",
+                                "signal": "above" if current_price > ma_value else "below",
                                 "deviation_pct": float(
                                     ((current_price - ma_value) / ma_value) * 100
                                 )
@@ -381,7 +367,7 @@ class EvidencePackBuilder:
             return 0.0
         return (position.market_value or 0) / total_value * 100
 
-    def _calculate_rsi(self, close: pd.Series, period: int = 14) -> float:
+    def _calculate_rsi(self, close, period: int = 14) -> float:
         """计算 RSI（Wilder 平滑法）。"""
         import pandas as pd
 
@@ -401,9 +387,7 @@ class EvidencePackBuilder:
 
         return float(rsi.iloc[-1]) if not pd.isna(rsi.iloc[-1]) else float("nan")
 
-    def _calculate_macd(
-        self, close: pd.Series
-    ) -> tuple[float, float, float] | None:
+    def _calculate_macd(self, close) -> tuple[float, float, float] | None:
         """计算 MACD (12, 26, 9)。"""
         import pandas as pd
 
@@ -423,9 +407,7 @@ class EvidencePackBuilder:
             float(histogram.iloc[-1]),
         )
 
-    def _calculate_bollinger_bands(
-        self, close: pd.Series
-    ) -> tuple[float, float, float] | None:
+    def _calculate_bollinger_bands(self, close) -> tuple[float, float, float] | None:
         """计算布林带 (20, 2)。"""
         import pandas as pd
 
@@ -462,9 +444,7 @@ class EvidencePackBuilder:
         else:
             return "neutral"
 
-    def _bb_position(
-        self, price: float, upper: float, lower: float, middle: float
-    ) -> str:
+    def _bb_position(self, price: float, upper: float, lower: float, middle: float) -> str:
         """价格在布林带中的位置。"""
         if price >= upper:
             return "at_upper"
