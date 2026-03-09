@@ -19,9 +19,9 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import pandas as pd
-import streamlit as st
-from psycopg.rows import dict_row
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+from psycopg.rows import dict_row  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -132,17 +132,13 @@ else:
     # 总体状态
     total_checks = len(health_status)
     passed_checks = sum(
-        1
-        for v in health_status.values()
-        if isinstance(v, dict) and v.get("status") == "healthy"
+        1 for v in health_status.values() if isinstance(v, dict) and v.get("status") == "healthy"
     )
 
     if passed_checks == total_checks:
         st.success(f"✅ 所有组件正常 ({passed_checks}/{total_checks})")
     else:
-        st.warning(
-            f"⚠️ {total_checks - passed_checks} 个组件异常 ({passed_checks}/{total_checks})"
-        )
+        st.warning(f"⚠️ {total_checks - passed_checks} 个组件异常 ({passed_checks}/{total_checks})")
 
 st.markdown("---")
 
@@ -196,9 +192,7 @@ st.markdown("---")
 
 # TradingAgents 状态
 st.markdown("#### TradingAgents AI")
-if "tradingagents" in health_status and isinstance(
-    health_status["tradingagents"], dict
-):
+if "tradingagents" in health_status and isinstance(health_status["tradingagents"], dict):
     ta_status = health_status["tradingagents"]
 
     col1, col2, col3 = st.columns(3)
@@ -347,9 +341,7 @@ with st.sidebar:
     st.markdown("### ⚙️ 监控配置")
 
     st.markdown("**检查间隔**:")
-    check_interval = st.selectbox(
-        "自动刷新", ["手动", "30 秒", "1 分钟", "5 分钟"], index=0
-    )
+    check_interval = st.selectbox("自动刷新", ["手动", "30 秒", "1 分钟", "5 分钟"], index=0)
 
     st.markdown("---")
 

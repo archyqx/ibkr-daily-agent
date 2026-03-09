@@ -9,24 +9,24 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import asyncio
-import random
-from datetime import UTC, datetime, timedelta
-from typing import cast
+import asyncio  # noqa: E402
+import random  # noqa: E402
+from datetime import UTC, datetime, timedelta  # noqa: E402
+from typing import cast  # noqa: E402
 
-import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
-import streamlit as st
-import yaml
+import pandas as pd  # noqa: E402
+import plotly.express as px  # noqa: E402
+import plotly.graph_objects as go  # noqa: E402
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
 
-from libs.broker.ibkr_adapter import IBKRAdapter
-from libs.data_services_domain.openbb_adapter import OpenBBAdapter
-from libs.db.repo import latest_positions_snapshot
-from libs.evidence import DecisionSynthesizer, EvidencePackBuilder
-from libs.portfolio.beta_calculator import BetaCalculator
-from libs.settings import get_settings
-from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
+from libs.broker.ibkr_adapter import IBKRAdapter  # noqa: E402
+from libs.data_services_domain.openbb_adapter import OpenBBAdapter  # noqa: E402
+from libs.db.repo import latest_positions_snapshot  # noqa: E402
+from libs.evidence import DecisionSynthesizer, EvidencePackBuilder  # noqa: E402
+from libs.portfolio.beta_calculator import BetaCalculator  # noqa: E402
+from libs.settings import get_settings  # noqa: E402
+from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer  # noqa: E402
 
 st.title("📊 持仓分析")
 st.markdown("查看持仓详情、盈亏分析和趋势图表")
@@ -170,9 +170,7 @@ def get_positions():
         )
     except Exception as openbb_error:
         price_source = (
-            "ibkr-price-fallback"
-            if holding_source == "ibkr-positions"
-            else "db-price-fallback"
+            "ibkr-price-fallback" if holding_source == "ibkr-positions" else "db-price-fallback"
         )
         price_asof = datetime.now(UTC).isoformat()
         reason = (
@@ -294,14 +292,12 @@ positions, positions_meta = get_positions()
 nav_history = get_nav_history()
 settings = get_settings()
 benchmark_ticker = settings.yfinance_default_benchmark
-benchmark_history, benchmark_source, benchmark_asof, benchmark_reason = (
-    get_benchmark_history(benchmark_ticker, 30)
+benchmark_history, benchmark_source, benchmark_asof, benchmark_reason = get_benchmark_history(
+    benchmark_ticker, 30
 )
 runtime_config = get_runtime_config()
 raw_ta_config = runtime_config.get("tradingagents", {})
-ta_config = cast(
-    dict[str, object], raw_ta_config if isinstance(raw_ta_config, dict) else {}
-)
+ta_config = cast(dict[str, object], raw_ta_config if isinstance(raw_ta_config, dict) else {})
 ta_enabled = bool(ta_config.get("enabled", True))
 ta_provider = str(ta_config.get("llm_provider", "openai"))
 
@@ -334,9 +330,7 @@ if benchmark_reason:
 account_values = []
 if "account_id" in positions.columns:
     account_values = [
-        str(item)
-        for item in positions["account_id"].dropna().tolist()
-        if str(item).strip()
+        str(item) for item in positions["account_id"].dropna().tolist() if str(item).strip()
     ]
 account_options = ["总账户"]
 for item in sorted(set(account_values)):
@@ -353,9 +347,7 @@ selected_account_view = st.selectbox(
 if selected_account_view == "总账户":
     positions_view = positions.copy()
 else:
-    positions_view = positions[
-        positions["account_id"].astype(str) == selected_account_view
-    ].copy()
+    positions_view = positions[positions["account_id"].astype(str) == selected_account_view].copy()
 
 st.caption(f"当前视图：`{selected_account_view}`，持仓条目：`{len(positions_view)}`")
 
@@ -385,8 +377,7 @@ with col3:
 with col4:
     if not positions_view.empty:
         market_pairs = [
-            (idx, float(v))
-            for idx, v in enumerate(positions_view["market_value"].tolist())
+            (idx, float(v)) for idx, v in enumerate(positions_view["market_value"].tolist())
         ]
         top_idx = max(market_pairs, key=lambda x: x[1])[0]
         top_holding = str(positions_view.iloc[top_idx]["symbol"])
@@ -428,8 +419,7 @@ if not positions_view.empty:
 high_beta_exposure = 0.0
 if total_market_value > 0 and not positions_view.empty:
     high_beta_exposure = (
-        positions_view[positions_view["beta_est"] > 1.0]["market_value"].sum()
-        / total_market_value
+        positions_view[positions_view["beta_est"] > 1.0]["market_value"].sum() / total_market_value
     ) * 100
 
 st.subheader("📐 结构与风险细化指标")
@@ -471,9 +461,7 @@ if not benchmark_history.empty:
     close_values = benchmark_history["close"].tolist()
     first_close = float(close_values[0])
     last_close = float(close_values[-1])
-    benchmark_return = (
-        ((last_close - first_close) / first_close) * 100 if first_close > 0 else 0.0
-    )
+    benchmark_return = ((last_close - first_close) / first_close) * 100 if first_close > 0 else 0.0
 
 portfolio_return = float(total_pnl_pct)
 alpha_est = portfolio_return - benchmark_return
@@ -509,9 +497,7 @@ if not benchmark_history.empty:
     )
     st.plotly_chart(fig_bench, use_container_width=True)
 else:
-    st.info(
-        f"当前无法获取基准行情，已跳过基准对比图。降级原因：{benchmark_reason or '未知'}"
-    )
+    st.info(f"当前无法获取基准行情，已跳过基准对比图。降级原因：{benchmark_reason or '未知'}")
 
 st.markdown("---")
 
@@ -672,9 +658,7 @@ elif run_ta:
                     st.metric("仓位占比", f"{pos_ctx.get('pct', 0):.1f}%")
                 with pos_col4:
                     pnl = pos_ctx.get("unrealized_pnl", 0)
-                    st.metric(
-                        "未实现盈亏", f"${pnl:.2f}", delta="盈利" if pnl > 0 else "亏损"
-                    )
+                    st.metric("未实现盈亏", f"${pnl:.2f}", delta="盈利" if pnl > 0 else "亏损")
 
             # 完整报告
             if synthesis_result.full_report:
@@ -761,9 +745,7 @@ st.subheader("行业分布")
 if positions_view.empty:
     st.info("无持仓数据")
 else:
-    sector_summary = (
-        positions_view.groupby("sector")["market_value"].sum().reset_index()
-    )
+    sector_summary = positions_view.groupby("sector")["market_value"].sum().reset_index()
     fig_sector = px.bar(
         sector_summary, x="sector", y="market_value", title="按行业分布", color="sector"
     )

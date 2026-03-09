@@ -7,10 +7,10 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from datetime import datetime
+from datetime import datetime  # noqa: E402
 
-import streamlit as st
-import yaml
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
 
 st.set_page_config(
     page_title="IBKR Daily Agent",
@@ -20,7 +20,7 @@ st.set_page_config(
 )
 
 # 加载账户模式配置
-from libs.settings import get_settings
+from libs.settings import get_settings  # noqa: E402
 
 settings = get_settings()
 is_live = settings.ibkr_mode == "live"
@@ -28,7 +28,8 @@ is_live = settings.ibkr_mode == "live"
 # LIVE 模式全局警示（跨页面水印 + 横幅）
 if is_live:
     # 添加自定义 CSS 实现全屏水印
-    st.markdown("""
+    st.markdown(
+        """
     <style>
     /* 全屏水印 */
     .live-watermark {
@@ -69,7 +70,7 @@ if is_live:
         ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{account_id} | 请谨慎操作
     </div>
     """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown")),
-    unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
     # 侧边栏警示
@@ -94,7 +95,7 @@ if is_live:
 st.title("📈 IBKR Daily Agent Dashboard")
 
 # 真实的系统状态检查
-from libs.monitoring.health_check import (
+from libs.monitoring.health_check import (  # noqa: E402
     format_health_for_display,
     get_system_health,
 )
@@ -135,6 +136,7 @@ st.markdown("---")
 # 账户选择器 + 关键指标
 account_col, metric1, metric2, metric3, metric4 = st.columns([1.2, 1, 1, 1, 1])
 
+
 # 读取账户配置
 def get_available_accounts():
     """获取可用账户列表。"""
@@ -148,6 +150,7 @@ def get_available_accounts():
 
     # 默认账户
     return ["主账户", "长线账户", "短线账户"]
+
 
 with account_col:
     # 账户切换下拉框
@@ -264,9 +267,7 @@ for order in orders_data:
 
     with col2:
         if not order["analyzed"]:
-            if st.button(
-                f"🤖 分析 {order['symbol']}", key=f"analyze_{order['symbol']}"
-            ):
+            if st.button(f"🤖 分析 {order['symbol']}", key=f"analyze_{order['symbol']}"):
                 st.toast(f"正在分析 {order['symbol']}...")
         else:
             st.caption("分析完成")

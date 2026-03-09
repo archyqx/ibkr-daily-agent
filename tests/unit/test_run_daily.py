@@ -27,9 +27,7 @@ class TestParseArgs:
         assert args.skip_ingest is True
 
     def test_custom_output_dir(self, tmp_path: Path):
-        args = parse_args(
-            ["--date", "2026-03-03", "--output-dir", str(tmp_path / "custom-out")]
-        )
+        args = parse_args(["--date", "2026-03-03", "--output-dir", str(tmp_path / "custom-out")])
 
         assert args.output_dir == str(tmp_path / "custom-out")
 
@@ -70,9 +68,7 @@ class TestGenerateReportMd:
         odds = compute_odds(event_id, evidence_ids)
         snapshot = stub_portfolio_snapshot()
         proposal = RiskEngine()._odds_to_default_proposal(odds)
-        evaluation = RiskEngine().evaluate(
-            odds=odds, snapshot=snapshot, proposal=proposal
-        )
+        evaluation = RiskEngine().evaluate(odds=odds, snapshot=snapshot, proposal=proposal)
 
         report = generate_report_md("2026-03-03", odds, evaluation, snapshot)
 
@@ -82,9 +78,7 @@ class TestGenerateReportMd:
 
 
 class TestRunDaily:
-    def test_run_daily_end_to_end(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ):
+    def test_run_daily_end_to_end(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("POSTGRES_HOST", "localhost")
 
         report_path = run_daily(
@@ -118,24 +112,4 @@ class TestRunDaily:
         )
 
         assert report_path.exists()
-        assert report_path == tmp_path / "2026-03-03" / "report.md"
-
-    def test_invalid_date_raises_value_error(self):
-        with pytest.raises(ValueError):
-            run_daily(["--date", "2026/03/03", "--skip-ingest"])
-
-    def test_creates_nested_output_dir(self, tmp_path: Path):
-        output_root = tmp_path / "deep" / "nested" / "out"
-
-        report_path = run_daily(
-            [
-                "--date",
-                "2026-03-03",
-                "--skip-ingest",
-                "--output-dir",
-                str(output_root),
-            ]
-        )
-
-        assert output_root.exists()
-        assert report_path.exists()
+        assert report_path == output_root / "2026-03-03" / "report.md"

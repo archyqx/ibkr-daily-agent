@@ -1,7 +1,6 @@
 """IBKR 账户配置页面。"""
 # pyright: reportMissingImports=false
 
-import json
 import sys
 from pathlib import Path
 
@@ -12,7 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from libs.settings import get_settings
+from libs.settings import get_settings  # noqa: E402
 
 st.title("⚙️ 账户配置")
 st.markdown("配置 IBKR Gateway 连接参数和账户信息")
@@ -246,7 +245,7 @@ if st.button("➕ 添加选中账户", type="secondary"):
 
     if added_any:
         st.session_state.selected_account_ids = []
-        st.success(f"✅ 已添加账户")
+        st.success("✅ 已添加账户")
     else:
         st.info("⚠️ 没有新账户需要添加")
 
@@ -316,7 +315,7 @@ if all_accounts:
                 st.info("💡 模拟账户")
 
         with col_right:
-            if st.button(f"设为当前", key=f"set_active_{i}_{acc_id}"):
+            if st.button("设为当前", key=f"set_active_{i}_{acc_id}"):
                 if acc_type == "real" and not is_confirmed:
                     st.session_state.pending_activation = acc_id
                     st.warning("⚠️ 真实账户需要额外确认才能激活")
@@ -324,7 +323,7 @@ if all_accounts:
                     st.session_state.current_active_account = acc_id
                     st.success(f"✅ 账户 `{acc_id}` 已设为当前激活账户")
 
-            if st.button(f"🗑️", key=f"del_{i}_{acc_id}"):
+            if st.button("🗑️", key=f"del_{i}_{acc_id}"):
                 if is_temp:
                     st.session_state.temp_accounts = [
                         a for a in st.session_state.temp_accounts if a["id"] != acc_id

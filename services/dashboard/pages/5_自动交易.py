@@ -11,15 +11,15 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import pandas as pd
-import streamlit as st
-import yaml
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
 
-from libs.alerts import AlertChannels, AlertDispatcher
-from libs.db.repo import latest_positions_snapshot
-from libs.execution.auto_control import AutoTradingController
-from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency
-from libs.settings import get_settings
+from libs.alerts import AlertChannels, AlertDispatcher  # noqa: E402
+from libs.db.repo import latest_positions_snapshot  # noqa: E402
+from libs.execution.auto_control import AutoTradingController  # noqa: E402
+from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency  # noqa: E402
+from libs.settings import get_settings  # noqa: E402
 
 st.title("🤖 自动交易控制")
 st.markdown("配置自动交易开关、限额和告警设置")

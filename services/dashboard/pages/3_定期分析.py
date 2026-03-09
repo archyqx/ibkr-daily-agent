@@ -10,7 +10,7 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import streamlit as st
+import streamlit as st  # noqa: E402
 
 st.title("📅 定期分析")
 st.markdown("配置定期分析任务、cron 表达式和邮件通知")

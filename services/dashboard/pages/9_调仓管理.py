@@ -20,8 +20,8 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import pandas as pd
-import streamlit as st
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -251,18 +251,12 @@ else:
             "d45": "🔴",
         }.get(dd_val, "⚪")
         spy_dd = (
-            (
-                market_data.get("SPY", {}).get("peak", 1)
-                - market_data.get("SPY", {}).get("close", 0)
-            )
+            (market_data.get("SPY", {}).get("peak", 1) - market_data.get("SPY", {}).get("close", 0))
             / market_data.get("SPY", {}).get("peak", 1)
             * 100
         )
         qqq_dd = (
-            (
-                market_data.get("QQQ", {}).get("peak", 1)
-                - market_data.get("QQQ", {}).get("close", 0)
-            )
+            (market_data.get("QQQ", {}).get("peak", 1) - market_data.get("QQQ", {}).get("close", 0))
             / market_data.get("QQQ", {}).get("peak", 1)
             * 100
         )
@@ -370,9 +364,7 @@ if "error" not in state_status and "weights" in state_status:
                 help="例如：AAPL / Apple / VOO / Tesla",
             )
             search_results = (
-                search_symbols_from_yfinance(symbol_query)
-                if symbol_query.strip()
-                else []
+                search_symbols_from_yfinance(symbol_query) if symbol_query.strip() else []
             )
             default_symbols = get_default_symbols()
             result_map = {item["label"]: item["symbol"] for item in search_results}
@@ -404,9 +396,7 @@ if "error" not in state_status and "weights" in state_status:
 
         if st.button("➕ 添加新标的", use_container_width=True):
             if new_symbol and new_weight_pct > 0:
-                st.session_state.adjusted_weights[new_symbol.upper()] = (
-                    new_weight_pct / 100
-                )
+                st.session_state.adjusted_weights[new_symbol.upper()] = new_weight_pct / 100
                 st.success(f"✅ 已添加 {new_symbol.upper()} ({new_weight_pct}%)")
                 st.rerun()
 
@@ -423,10 +413,7 @@ if "error" not in state_status and "weights" in state_status:
         if st.session_state.adjusted_weights:
             st.markdown("**当前配置预览**:")
             preview_text = " + ".join(
-                [
-                    f"{k}({v * 100:.1f}%)"
-                    for k, v in st.session_state.adjusted_weights.items()
-                ]
+                [f"{k}({v * 100:.1f}%)" for k, v in st.session_state.adjusted_weights.items()]
             )
             st.info(f"📊 {preview_text}")
 
@@ -449,9 +436,7 @@ if "error" not in state_status and "weights" in state_status:
                     config["symbols"] = {}
 
                 # 更新标的列表
-                config["symbols"]["custom_symbols"] = list(
-                    st.session_state.adjusted_weights.keys()
-                )
+                config["symbols"]["custom_symbols"] = list(st.session_state.adjusted_weights.keys())
 
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.dump(config, f, allow_unicode=True, default_flow_style=False)
@@ -546,14 +531,10 @@ try:
                 else "❌ 失败"
             )
         )
-        history_df["成交额"] = history_df["total_turnover"].apply(
-            lambda x: f"${x:,.2f}"
-        )
+        history_df["成交额"] = history_df["total_turnover"].apply(lambda x: f"${x:,.2f}")
         history_df["成交率"] = history_df.apply(
             lambda x: (
-                f"{x['successful_trades']}/{x['total_trades']}"
-                if x["total_trades"] > 0
-                else "N/A"
+                f"{x['successful_trades']}/{x['total_trades']}" if x["total_trades"] > 0 else "N/A"
             ),
             axis=1,
         )
@@ -577,9 +558,7 @@ try:
 
         with col2:
             success_rate = (
-                history_df[history_df["status"] == "✅ 成功"].shape[0]
-                / total_rebalances
-                * 100
+                history_df[history_df["status"] == "✅ 成功"].shape[0] / total_rebalances * 100
                 if total_rebalances > 0
                 else 0
             )

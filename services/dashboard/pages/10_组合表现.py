@@ -19,9 +19,9 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import pandas as pd
-import streamlit as st
-import yaml
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+import yaml  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

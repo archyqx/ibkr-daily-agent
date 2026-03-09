@@ -28,9 +28,9 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from libs.rebalancer.portfolio_tracker import PortfolioTracker
-from libs.rebalancer.state_machine import RebalanceStateMachine
-from libs.settings import get_settings
+from libs.rebalancer.portfolio_tracker import PortfolioTracker  # noqa: E402
+from libs.rebalancer.state_machine import RebalanceStateMachine  # noqa: E402
+from libs.settings import get_settings  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
