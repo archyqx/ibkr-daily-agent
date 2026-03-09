@@ -51,3 +51,10 @@
 - 旧版配置文件可无缝迁移到新结构
 - 真实账户默认禁用自动交易，需手动启用
 - 配置保存后需要重启应用以完全生效
+
+### ✅ Git 协作短版清单
+- [ ] 本次变更不在 `main` 直接开发（使用 `feature/*` 或 `fix/*`）
+- [ ] 未使用 `git rebase`，未对 `main` 执行 `push --force`
+- [ ] 已执行 `git status --porcelain` 与 `git diff --name-only --cached`
+- [ ] 子模块无 `-dirty`，或已隔离处理
+- [ ] stash 已命名，且未在 `main` 直接 `pop` 混合改动

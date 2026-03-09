@@ -13,3 +13,4 @@
 - `docs/project_onboarding_context.md`：当前工程状态、已知问题与接入背景。
 - `docs/ikbr.md`：Segment 2.0b 中间态交接文档。
 - `docs/ikbr2.md`：Segment 2.0c 规划文档。
+- `docs/git_pre_submit_checklist.md`：Git 提交前检查清单（短版执行，不替代 AGENTS 规则）。
