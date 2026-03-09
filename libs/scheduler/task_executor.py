@@ -349,7 +349,6 @@ def run_auto_invest() -> None:
 def run_post_trade_scan() -> None:
     """执行交易后扫描（合规复检）。"""
     from libs.db import repo as db_repo
-    from libs.execution.dna_compliance import get_dna_compliance_service
     from libs.schemas.gate_audit import PostTradeAudit
 
     task_store = RedisTaskStore()
