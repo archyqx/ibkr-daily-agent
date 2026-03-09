@@ -131,7 +131,7 @@ def check_tradingagents_connection() -> HealthStatus:
         # 尝试导入并实例化 analyzer
         from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer
 
-        analyzer = TradingAgentsAnalyzer(llm_provider="openai")
+        TradingAgentsAnalyzer(llm_provider="openai")
 
         end = datetime.now(UTC)
         latency = (end - start).total_seconds() * 1000

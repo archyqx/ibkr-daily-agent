@@ -1,14 +1,13 @@
 """IBKR 账户配置页面。"""
-
 # pyright: reportMissingImports=false
 
+import json
 import sys
 from pathlib import Path
 
 import streamlit as st
 import yaml
 
-# 添加项目根目录到路径
 ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -44,7 +43,26 @@ def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
     env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-# 加载现有配置
+def _is_real_account(account_id: str) -> bool:
+    """判断是否为真实账户"""
+    if account_id.upper().startswith("D") or account_id.upper().startswith("DU"):
+        return False
+    return True
+
+
+if "discovered_accounts" not in st.session_state:
+    st.session_state.discovered_accounts = []
+if "linked_accounts" not in st.session_state:
+    st.session_state.linked_accounts = []
+if "selected_account_ids" not in st.session_state:
+    st.session_state.selected_account_ids = []
+if "current_active_account" not in st.session_state:
+    st.session_state.current_active_account = None
+if "temp_accounts" not in st.session_state:
+    st.session_state.temp_accounts = []
+if "live_account_warning_accepted" not in st.session_state:
+    st.session_state.live_account_warning_accepted = False
+
 config_path = Path("configs/account_dna.yaml")
 if config_path.exists():
     with open(config_path, encoding="utf-8") as f:
@@ -52,40 +70,29 @@ if config_path.exists():
 else:
     config = {}
 
-# 账户基本信息
+existing_linked = config.get("account", {}).get("linked_accounts", [])
+existing_active = config.get("account", {}).get("id", None)
+
+if existing_linked and not st.session_state.linked_accounts:
+    st.session_state.linked_accounts = existing_linked
+
+if existing_active and not st.session_state.current_active_account:
+    st.session_state.current_active_account = existing_active
+
 st.subheader("账户信息")
 
 col1, col2 = st.columns(2)
 
 with col1:
-    account_id = st.text_input(
-        "账户 ID",
-        value=settings.ibkr_account_id
-        or config.get("account", {}).get("id", "paper-001"),
-        help="IBKR 账户 ID，Paper 账户通常以 DU 开头",
-    )
-
-    base_currency = st.selectbox(
-        "基础货币",
-        ["USD", "CNY", "EUR", "GBP", "JPY"],
-        index=["USD", "CNY", "EUR", "GBP", "JPY"].index(
-            config.get("account", {}).get("base_currency", "USD")
-        ),
-    )
+    if st.session_state.current_active_account:
+        active_acc_type = (
+            "真实" if _is_real_account(st.session_state.current_active_account) else "模拟"
+        )
+        st.info(f"📊 当前激活账户: `{st.session_state.current_active_account}` ({active_acc_type})")
+    else:
+        st.warning("⚠️ 尚未选择激活账户")
 
 with col2:
-    timezone = st.selectbox(
-        "时区",
-        ["America/New_York", "Asia/Shanghai", "Europe/London", "Asia/Tokyo"],
-        index=[
-            "America/New_York",
-            "Asia/Shanghai",
-            "Europe/London",
-            "Asia/Tokyo",
-        ].index(config.get("account", {}).get("timezone", "America/New_York")),
-    )
-
-    # 实盘/模拟盘切换（带二次确认）
     mode_label = "🟢 模拟交易模式 (Paper)" if env_paper_mode else "🔴 实盘交易模式 (Live)"
     mode_help = "开启=模拟盘 | 关闭=实盘（危险）"
 
@@ -95,8 +102,7 @@ with col2:
         help=mode_help,
     )
 
-    # 如果切换到实盘模式，显示强烈警告并要求二次确认
-    if not paper_mode:  # 实盘模式
+    if not paper_mode:
         st.error("""
         ### ⚠️ 警告：即将切换到实盘交易模式
         
@@ -112,7 +118,6 @@ with col2:
         - 实盘：真实资金，盈亏自负
         """)
 
-        # 二次确认
         confirm_live = st.checkbox(
             "✅ 我已了解风险，确认使用实盘交易",
             key="confirm_live_trading",
@@ -121,9 +126,8 @@ with col2:
 
         if not confirm_live:
             st.warning("⚠️ 请勾选上方确认框以启用实盘模式")
-            paper_mode = True  # 强制切回模拟盘
+            paper_mode = True
 
-# IBKR Gateway 配置
 st.subheader("IBKR Gateway 配置")
 
 col1, col2, col3 = st.columns(3)
@@ -157,7 +161,6 @@ with col3:
         help="客户端唯一标识",
     )
 
-# 连接测试
 st.markdown("---")
 st.subheader("连接测试")
 
@@ -179,9 +182,7 @@ if st.button("🔗 测试连接", type="primary"):
                     )
                     if result.returncode == 0 and result.stdout.strip():
                         wsl_gateway = result.stdout.strip()
-                        st.info(
-                            f"检测到 WSL 环境，将使用 Windows 主机地址：{wsl_gateway}"
-                        )
+                        st.info(f"检测到 WSL 环境，将使用 Windows 主机地址：{wsl_gateway}")
                         test_host = wsl_gateway
                 except Exception:
                     pass
@@ -190,27 +191,224 @@ if st.button("🔗 测试连接", type="primary"):
             ib.connect(test_host, int(gateway_port), clientId=int(client_id))
             accounts = ib.managedAccounts()
             ib.disconnect()
+
+            st.session_state.discovered_accounts = accounts
+
             st.success(f"✅ 连接成功！发现账户：{accounts}")
+
+            if accounts:
+                st.markdown("### 已发现的账户")
+
+                for acc in accounts:
+                    acc_type = "真实" if _is_real_account(acc) else "模拟"
+                    checkbox_key = f"select_account_{acc}"
+
+                    if _is_real_account(acc):
+                        col_left, col_right = st.columns([5, 1])
+                        with col_left:
+                            st.warning(f"⚠️ 真实账户: `{acc}` - 需要额外确认后才能激活交易")
+                        with col_right:
+                            st.write("")
+                    else:
+                        st.info(f"💡 模拟账户: `{acc}`")
+
+                    if acc not in [a["id"] for a in st.session_state.linked_accounts]:
+                        if st.checkbox(f"添加账户 `{acc}` ({acc_type})", key=checkbox_key):
+                            if _is_real_account(acc):
+                                st.session_state.selected_account_ids.append(acc)
+                                st.success(f"账户 {acc} 已标记为待添加（真实账户需额外确认）")
+                            else:
+                                st.session_state.selected_account_ids.append(acc)
+                                st.success(f"账户 {acc} 已添加到待添加列表")
+                    else:
+                        st.info(f"✅ 账户 `{acc}` 已添加")
+
         except Exception as e:
             st.error(f"❌ 连接失败：{e}")
 
-# 保存配置
+if st.button("➕ 添加选中账户", type="secondary"):
+    added_any = False
+    for account_id in st.session_state.selected_account_ids:
+        if not any(acc["id"] == account_id for acc in st.session_state.linked_accounts):
+            is_real = _is_real_account(account_id)
+
+            new_account = {
+                "id": account_id,
+                "type": "real" if is_real else "paper",
+                "added_at": str(__import__("datetime").datetime.now()),
+                "active": False,
+                "temporary": False,
+                "confirmed_for_live": is_real and st.session_state.live_account_warning_accepted,
+            }
+
+            st.session_state.linked_accounts.append(new_account)
+            added_any = True
+
+    if added_any:
+        st.session_state.selected_account_ids = []
+        st.success(f"✅ 已添加账户")
+    else:
+        st.info("⚠️ 没有新账户需要添加")
+
+st.markdown("---")
+st.subheader("临时账户管理")
+col_temp1, col_temp2 = st.columns([3, 1])
+
+with col_temp1:
+    temp_account_id = st.text_input(
+        "临时账户 ID",
+        placeholder="例如: TEMP001 或自定义标识",
+        help="添加临时账户用于测试或特殊用途",
+    )
+
+with col_temp2:
+    st.write("")
+    if st.button("➕ 添加临时账户"):
+        if temp_account_id.strip():
+            all_account_ids = [a["id"] for a in st.session_state.linked_accounts] + [
+                a["id"] for a in st.session_state.temp_accounts
+            ]
+            if temp_account_id not in all_account_ids:
+                temp_account = {
+                    "id": temp_account_id.strip(),
+                    "type": "temporary",
+                    "added_at": str(__import__("datetime").datetime.now()),
+                    "active": False,
+                    "temporary": True,
+                    "confirmed_for_live": False,
+                }
+                st.session_state.temp_accounts.append(temp_account)
+                st.success(f"✅ 临时账户 `{temp_account_id}` 已添加")
+            else:
+                st.warning("⚠️ 账户已存在")
+        else:
+            st.error("❌ 请输入有效的账户ID")
+
+st.markdown("---")
+st.subheader("已添加账户")
+
+all_accounts = st.session_state.linked_accounts + st.session_state.temp_accounts
+
+if all_accounts:
+    for i, account in enumerate(all_accounts):
+        acc_id = account["id"]
+        acc_type = account["type"]
+        is_temp = account.get("temporary", False)
+        is_confirmed = account.get("confirmed_for_live", False)
+
+        col_left, col_middle, col_right = st.columns([3, 2, 1])
+
+        with col_left:
+            type_icon = "💰" if acc_type == "real" else "🧪" if acc_type == "paper" else "🔧"
+            status_icon = "🟢" if acc_id == st.session_state.current_active_account else "⚪"
+            temp_indicator = " (临时)" if is_temp else ""
+
+            st.markdown(f"{status_icon} `{acc_id}` {type_icon}{temp_indicator}")
+
+        with col_middle:
+            if acc_type == "real" and not is_confirmed:
+                st.warning("⚠️ 真实账户需确认后才能用于交易")
+            elif acc_type == "real":
+                st.success("✅ 已确认真实账户")
+            elif is_temp:
+                st.info("🔧 临时账户")
+            else:
+                st.info("💡 模拟账户")
+
+        with col_right:
+            if st.button(f"设为当前", key=f"set_active_{i}_{acc_id}"):
+                if acc_type == "real" and not is_confirmed:
+                    st.session_state.pending_activation = acc_id
+                    st.warning("⚠️ 真实账户需要额外确认才能激活")
+                else:
+                    st.session_state.current_active_account = acc_id
+                    st.success(f"✅ 账户 `{acc_id}` 已设为当前激活账户")
+
+            if st.button(f"🗑️", key=f"del_{i}_{acc_id}"):
+                if is_temp:
+                    st.session_state.temp_accounts = [
+                        a for a in st.session_state.temp_accounts if a["id"] != acc_id
+                    ]
+                else:
+                    st.session_state.linked_accounts = [
+                        a for a in st.session_state.linked_accounts if a["id"] != acc_id
+                    ]
+
+                if st.session_state.current_active_account == acc_id:
+                    st.session_state.current_active_account = None
+
+                st.rerun()
+
+    if hasattr(st.session_state, "pending_activation"):
+        pending_acc = st.session_state.pending_activation
+        st.warning(f"⚠️ 确认激活真实账户 `{pending_acc}`?")
+
+        col_confirm1, col_confirm2 = st.columns(2)
+        with col_confirm1:
+            if st.button("✅ 确认激活（仅此一次）", key="confirm_activate_once"):
+                st.session_state.current_active_account = pending_acc
+                for acc in st.session_state.linked_accounts:
+                    if acc["id"] == pending_acc:
+                        acc["confirmed_for_live"] = True
+                delattr(st.session_state, "pending_activation")
+                st.success(f"✅ 账户 `{pending_acc}` 已激活")
+                st.rerun()
+
+        with col_confirm2:
+            if st.button("🔒 永久确认并激活", key="confirm_activate_permanent"):
+                st.session_state.current_active_account = pending_acc
+                for acc in st.session_state.linked_accounts:
+                    if acc["id"] == pending_acc:
+                        acc["confirmed_for_live"] = True
+                delattr(st.session_state, "pending_activation")
+                st.session_state.live_account_warning_accepted = True
+                st.success(f"✅ 账户 `{pending_acc}` 已永久确认并激活")
+                st.rerun()
+
+        if st.button("❌ 取消", key="cancel_activation"):
+            delattr(st.session_state, "pending_activation")
+            st.info("已取消激活")
+            st.rerun()
+else:
+    st.info("📝 尚未添加任何账户")
+
 st.markdown("---")
 
 if st.button("💾 保存配置", type="secondary"):
     new_config = {
         "account": {
-            "id": account_id,
-            "base_currency": base_currency,
-            "timezone": timezone,
+            "id": st.session_state.current_active_account,
+            "base_currency": "USD",
+            "timezone": "Asia/Shanghai",
             "broker": {
                 "paper": paper_mode,
                 "ibkr": {"gateway_host": gateway_host, "gateway_port": gateway_port},
             },
+            "linked_accounts": [
+                {
+                    "id": acc["id"],
+                    "type": acc["type"],
+                    "added_at": acc["added_at"],
+                    "temporary": acc.get("temporary", False),
+                    "confirmed_for_live": acc.get("confirmed_for_live", False),
+                    "active": acc["id"] == st.session_state.current_active_account,
+                }
+                for acc in st.session_state.linked_accounts
+            ]
+            + [
+                {
+                    "id": acc["id"],
+                    "type": acc["type"],
+                    "added_at": acc["added_at"],
+                    "temporary": acc.get("temporary", False),
+                    "confirmed_for_live": acc.get("confirmed_for_live", False),
+                    "active": acc["id"] == st.session_state.current_active_account,
+                }
+                for acc in st.session_state.temp_accounts
+            ],
         }
     }
 
-    # 合并现有配置
     if config:
         config.update(new_config)
         new_config = config
@@ -225,8 +423,15 @@ if st.button("💾 保存配置", type="secondary"):
     _upsert_env_value(env_file, "IBKR_GATEWAY_HOST", str(gateway_host))
     _upsert_env_value(env_file, "IBKR_GATEWAY_PORT", str(int(gateway_port)))
     _upsert_env_value(env_file, "IBKR_CLIENT_ID", str(int(client_id)))
-    _upsert_env_value(env_file, "IBKR_ACCOUNT_ID", str(account_id).strip())
-    get_settings.cache_clear()
+
+    if st.session_state.current_active_account:
+        _upsert_env_value(env_file, "IBKR_ACCOUNT_ID", st.session_state.current_active_account)
+    else:
+        _upsert_env_value(env_file, "IBKR_ACCOUNT_ID", "")
+
+    import libs.settings
+
+    libs.settings.get_settings.cache_clear()
 
     st.success(f"✅ 配置已保存到 {config_path}，并已同步 .env")
 
@@ -257,9 +462,7 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
             )
             lt_desc = st.text_input(
                 "长线账户描述",
-                value=str(
-                    long_term.get("description", "持有周期 > 30天，趋势跟踪策略")
-                ),
+                value=str(long_term.get("description", "持有周期 > 30天，趋势跟踪策略")),
                 key="cfg_lt_desc",
             )
         with col_l2:
@@ -299,9 +502,7 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
             )
             st_desc = st.text_input(
                 "短线账户描述",
-                value=str(
-                    short_term.get("description", "持有周期 ≤ 5天，事件驱动策略")
-                ),
+                value=str(short_term.get("description", "持有周期 ≤ 5天，事件驱动策略")),
                 key="cfg_st_desc",
             )
         with col_s2:
@@ -337,6 +538,26 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
                 value=bool(auto.get("enabled", True)),
                 key="cfg_at_enabled",
             )
+
+            # 如果当前激活账户是真实账户，需要额外确认才能启用自动交易
+            if st.session_state.current_active_account and _is_real_account(
+                st.session_state.current_active_account
+            ):
+                at_enabled = st.toggle(
+                    "启用自动交易 (⚠️ 真实账户警告)",
+                    value=False,  # 真实账户默认关闭自动交易
+                    disabled=True,  # 禁用直到用户特别确认
+                    help="真实账户需要特别确认才能启用自动交易",
+                    key="cfg_at_enabled_real",
+                )
+                st.warning("⚠️ 真实账户默认禁用自动交易，需要在确认后手动启用")
+            else:
+                at_enabled = st.toggle(
+                    "启用自动交易",
+                    value=bool(auto.get("enabled", True)),
+                    key="cfg_at_enabled_regular",
+                )
+
             at_confirm = st.toggle(
                 "大额交易需确认",
                 value=bool(auto.get("confirmation_required", False)),
@@ -503,9 +724,7 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
                 else:
                     config_path.parent.mkdir(parents=True, exist_ok=True)
                     with open(config_path, "w", encoding="utf-8") as f:
-                        yaml.dump(
-                            parsed, f, allow_unicode=True, default_flow_style=False
-                        )
+                        yaml.dump(parsed, f, allow_unicode=True, default_flow_style=False)
                     st.success(f"✅ YAML 已保存到 {config_path}")
                     config = parsed
             except Exception as e:
@@ -551,9 +770,7 @@ with st.expander("📋 查看并可视化修改当前配置", expanded=True):
             "email": {
                 "enabled": bool(al_email_enabled),
                 "recipients": [
-                    line.strip()
-                    for line in al_email_recipients.splitlines()
-                    if line.strip()
+                    line.strip() for line in al_email_recipients.splitlines() if line.strip()
                 ],
             },
             "webhook": {
