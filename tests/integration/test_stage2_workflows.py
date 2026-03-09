@@ -17,7 +17,7 @@ class TestInvestToTCAWorkflow:
         """测试完整定投工作流（干跑模式）。"""
         # 1. 创建定投引擎
         invest_config = ExecutionConfig(dry_run=True, retry_attempts=1)
-        invest_engine = AutoInvestEngine(config=invest_config, use_db=False)
+        AutoInvestEngine(config=invest_config, use_db=False)
 
         # 2. 创建定投计划（模拟）
         from datetime import date, datetime
@@ -25,7 +25,7 @@ class TestInvestToTCAWorkflow:
 
         from libs.rebalancer.auto_invest import InvestFrequency, InvestPlan, InvestStatus
 
-        plan = InvestPlan(
+        InvestPlan(
             plan_id=uuid4(),
             name="测试定投",
             symbol="AAPL",
@@ -37,7 +37,6 @@ class TestInvestToTCAWorkflow:
             created_at=datetime.now(UTC),
             updated_at=datetime.now(UTC),
         )
-
 
         from libs.rebalancer.auto_invest_engine import ExecutionResult, ExecutionStatus
 
@@ -301,7 +300,7 @@ class TestSchedulerJobIntegration:
 
         try:
             executor.remove_job("test-job-1")
-        except:
+        except Exception:
             pass
 
         # 注册测试任务
