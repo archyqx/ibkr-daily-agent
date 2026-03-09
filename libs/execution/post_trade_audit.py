@@ -120,9 +120,7 @@ class PostTradeAuditor:
         Returns:
             PostTradeAuditReport: 审计报告
         """
-        logger.info(
-            f"开始交易后审计：{symbol} {side} {quantity}股 @ ${filled_price:.2f}"
-        )
+        logger.info(f"开始交易后审计：{symbol} {side} {quantity}股 @ ${filled_price:.2f}")
 
         # 1. 滑点分析
         slippage = self._analyze_slippage(limit_price, filled_price, side)
@@ -130,9 +128,7 @@ class PostTradeAuditor:
         # 2. 合规检查
         compliance_checks = [
             self._check_price_limit(limit_price, filled_price, side),
-            self._check_account_dna(
-                symbol, quantity, filled_amount=filled_price * quantity
-            ),
+            self._check_account_dna(symbol, quantity, filled_amount=filled_price * quantity),
             self._check_trade_frequency(),
         ]
 
@@ -173,11 +169,7 @@ class PostTradeAuditor:
                 slippage_amount = limit_price - filled_price
                 slippage_pct = slippage_amount / limit_price
                 quality = (
-                    "excellent"
-                    if slippage_pct >= 0.01
-                    else "good"
-                    if slippage_pct >= 0
-                    else "fair"
+                    "excellent" if slippage_pct >= 0.01 else "good" if slippage_pct >= 0 else "fair"
                 )
             else:
                 # 买入成交价高于限价（异常）
@@ -190,11 +182,7 @@ class PostTradeAuditor:
                 slippage_amount = filled_price - limit_price
                 slippage_pct = slippage_amount / limit_price if limit_price > 0 else 0
                 quality = (
-                    "excellent"
-                    if slippage_pct >= 0.01
-                    else "good"
-                    if slippage_pct >= 0
-                    else "fair"
+                    "excellent" if slippage_pct >= 0.01 else "good" if slippage_pct >= 0 else "fair"
                 )
             else:
                 # 卖出成交价低于限价（异常）
@@ -234,8 +222,7 @@ class PostTradeAuditor:
                     details={
                         "limit_price": limit_price,
                         "filled_price": filled_price,
-                        "saved_amount": (limit_price - filled_price)
-                        * 100,  # 假设 100 股
+                        "saved_amount": (limit_price - filled_price) * 100,  # 假设 100 股
                     },
                 )
             else:
@@ -348,7 +335,7 @@ class PostTradeAuditor:
 
         # 合规检查扣分
         failed_checks = [c for c in compliance_checks if not c.passed]
-        for check in failed_checks:
+        for _check in failed_checks:
             score -= 20
 
         return max(0, min(100, score))
@@ -364,9 +351,7 @@ class PostTradeAuditor:
 
         # 滑点评价
         if slippage:
-            parts.append(
-                f"滑点质量：{slippage.quality.upper()} ({slippage.slippage_pct:.2%})"
-            )
+            parts.append(f"滑点质量：{slippage.quality.upper()} ({slippage.slippage_pct:.2%})")
         else:
             parts.append("滑点分析：N/A（市价单）")
 

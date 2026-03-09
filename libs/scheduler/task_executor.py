@@ -151,7 +151,7 @@ class ScheduledTaskExecutor:
                     next_run_time_str = job.next_run_time.isoformat()
                 else:
                     next_run_time_str = None
-            except:
+            except Exception:
                 next_run_time_str = None
 
             jobs.append(
@@ -308,7 +308,7 @@ def run_auto_invest() -> None:
         executed = []
         failed = []
 
-        for plan, date in pending:
+        for plan, _date in pending:
             result = engine.execute_plan(plan)
             if result.success:
                 executed.append(plan.symbol)
@@ -362,7 +362,6 @@ def run_post_trade_scan() -> None:
         # 获取最近的成交记录（过去 24 小时）
         fills = db_repo.get_recent_fills(hours=24)
 
-        service = get_dna_compliance_service()
         audits = []
 
         for fill in fills:

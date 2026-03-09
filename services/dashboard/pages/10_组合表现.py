@@ -79,7 +79,7 @@ with st.sidebar:
     # 从配置读取账户
     accounts_section = config.get("account_types", {})
     account_ids = []
-    for account_type, account_config in accounts_section.items():
+    for _account_type, account_config in accounts_section.items():
         if isinstance(account_config, dict) and "account_ids" in account_config:
             account_ids.extend(account_config["account_ids"])
 
@@ -112,15 +112,11 @@ if latest_nav:
         )
 
     with col2:
-        st.metric(
-            "峰值净值", f"${latest_nav.get('peak_nav', 0):,.2f}", delta="历史最高"
-        )
+        st.metric("峰值净值", f"${latest_nav.get('peak_nav', 0):,.2f}", delta="历史最高")
 
     with col3:
         current_dd = latest_nav.get("drawdown", 0)
-        st.metric(
-            "当前回撤", f"{current_dd * 100:.2f}%", delta=f"{current_dd * 100:.2f}%"
-        )
+        st.metric("当前回撤", f"{current_dd * 100:.2f}%", delta=f"{current_dd * 100:.2f}%")
 
     with col4:
         recovery = 1.0 - (current_dd / max(latest_nav.get("drawdown", 0.001), 0.001))
@@ -152,14 +148,10 @@ if nav_history:
     with col1:
         nav_change = df["nav"].iloc[-1] - df["nav"].iloc[0] if len(df) > 1 else 0
         nav_change_pct = (
-            (nav_change / df["nav"].iloc[0] * 100)
-            if len(df) > 1 and df["nav"].iloc[0] > 0
-            else 0
+            (nav_change / df["nav"].iloc[0] * 100) if len(df) > 1 and df["nav"].iloc[0] > 0 else 0
         )
 
-        st.metric(
-            f"{days}天收益", f"${nav_change:,.2f}", delta=f"{nav_change_pct:.2f}%"
-        )
+        st.metric(f"{days}天收益", f"${nav_change:,.2f}", delta=f"{nav_change_pct:.2f}%")
 
     with col2:
         max_dd = df["drawdown"].max()
@@ -213,9 +205,7 @@ if nav_history:
     st.markdown("#### 回撤天数分布")
 
     severe_dd_days = len(df[df["drawdown"] >= 0.20])  # ≥20% 回撤
-    moderate_dd_days = len(
-        df[(df["drawdown"] >= 0.10) & (df["drawdown"] < 0.20)]
-    )  # 10-20%
+    moderate_dd_days = len(df[(df["drawdown"] >= 0.10) & (df["drawdown"] < 0.20)])  # 10-20%
     mild_dd_days = len(df[(df["drawdown"] > 0) & (df["drawdown"] < 0.10)])  # 0-10%
     no_dd_days = len(df[df["drawdown"] == 0])  # 无回撤
 

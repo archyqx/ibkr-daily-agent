@@ -18,7 +18,9 @@ def test_cli_proxy_complete_returns_llm_response(monkeypatch):
 
     class DummyProc:
         returncode = 0
-        stdout = '{"provider":"openai","model":"gpt-4o-mini","text":"ok","usage":{"input_tokens":1}}'
+        stdout = (
+            '{"provider":"openai","model":"gpt-4o-mini","text":"ok","usage":{"input_tokens":1}}'
+        )
         stderr = ""
 
     monkeypatch.setattr("libs.llm.proxy.subprocess.run", lambda *a, **k: DummyProc())
@@ -49,7 +51,7 @@ def test_cli_proxy_complete_raises_when_cli_fails(monkeypatch):
     client = CLIProxyClient(command=["fake-cli"])
     try:
         client.complete(req)
-        assert False, "should raise RuntimeError"
+        raise AssertionError("should raise RuntimeError")
     except RuntimeError as e:
         assert "boom" in str(e)
 
@@ -82,7 +84,7 @@ def test_removed_llm_modules_are_not_importable():
     for name in removed:
         try:
             importlib.import_module(name)
-            assert False, f"{name} should be removed"
+            raise AssertionError(f"{name} should be removed")
         except ModuleNotFoundError:
             pass
 

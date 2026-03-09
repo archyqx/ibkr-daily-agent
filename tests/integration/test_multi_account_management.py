@@ -51,8 +51,6 @@ def test_session_state_initialization():
 def test_account_discovery_simulation():
     """模拟账户发现流程"""
     # 模拟连接过程
-    discovered_accounts = ["DU123456", "REAL789", "TEMP001"]
-
     # 验证每个账户的类型识别
     assert _is_real_account("DU123456") is False
     assert _is_real_account("REAL789") is True
