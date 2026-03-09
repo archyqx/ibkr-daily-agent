@@ -27,9 +27,7 @@ with col1:
     )
 
 with col2:
-    end_date = st.date_input(
-        "结束日期", value=datetime.now().date(), key="audit_end_date"
-    )
+    end_date = st.date_input("结束日期", value=datetime.now().date(), key="audit_end_date")
 
 with col3:
     symbol_filter = st.multiselect(
@@ -122,23 +120,17 @@ with col2:
     st.metric("平均审计评分", f"{avg_score:.1f}")
 
 with col3:
-    compliance_rate = (
-        (audit_df["compliance_passed"].mean() * 100) if total_trades > 0 else 0
-    )
+    compliance_rate = (audit_df["compliance_passed"].mean() * 100) if total_trades > 0 else 0
     st.metric("合规率", f"{compliance_rate:.1f}%")
 
 with col4:
     excellent_rate = (
-        (audit_df["slippage_quality"] == "excellent").mean() * 100
-        if total_trades > 0
-        else 0
+        (audit_df["slippage_quality"] == "excellent").mean() * 100 if total_trades > 0 else 0
     )
     st.metric("优秀滑点率", f"{excellent_rate:.1f}%")
 
 with col5:
-    poor_rate = (
-        (audit_df["slippage_quality"] == "poor").mean() * 100 if total_trades > 0 else 0
-    )
+    poor_rate = (audit_df["slippage_quality"] == "poor").mean() * 100 if total_trades > 0 else 0
     st.metric("差滑点率", f"{poor_rate:.1f}%")
 
 st.markdown("---")
@@ -151,9 +143,7 @@ display_df = audit_df.copy()
 display_df["timestamp"] = display_df["timestamp"].dt.strftime("%Y-%m-%d %H:%M")
 display_df["slippage_pct"] = display_df["slippage_pct"].apply(lambda x: f"{x:.2f}%")
 display_df["filled_amount"] = display_df["filled_amount"].apply(lambda x: f"${x:,.2f}")
-display_df["overall_score_display"] = display_df["overall_score"].apply(
-    lambda x: f"{x:.0f}"
-)
+display_df["overall_score_display"] = display_df["overall_score"].apply(lambda x: f"{x:.0f}")
 
 
 # 合规状态详细显示
@@ -278,9 +268,7 @@ if st.button("🔍 查看详情", key="view_audit_details"):
             with col3:
                 st.markdown("**审计评分**")
                 st.write(f"- 综合评分：{trade['overall_score']:.0f}/100")
-                st.write(
-                    f"- 合规状态：{'✅ 通过' if trade['compliance_passed'] else '❌ 未通过'}"
-                )
+                st.write(f"- 合规状态：{'✅ 通过' if trade['compliance_passed'] else '❌ 未通过'}")
 
             st.markdown("---")
 
@@ -332,14 +320,10 @@ if (audit_df["overall_score"] < 75).any():
 
     problem_trades = audit_df[audit_df["overall_score"] < 75]
 
-    for idx, row in problem_trades.iterrows():
+    for _idx, row in problem_trades.iterrows():
         # 根据问题严重程度选择 emoji
         severity_emoji = (
-            "🔴"
-            if row["overall_score"] < 50
-            else "🟠"
-            if row["overall_score"] < 65
-            else "🟡"
+            "🔴" if row["overall_score"] < 50 else "🟠" if row["overall_score"] < 65 else "🟡"
         )
 
         with st.expander(
@@ -431,9 +415,7 @@ with col1:
 
 with col2:
     if st.button("📥 导出 JSON", use_container_width=True):
-        json_data = audit_df.to_json(
-            orient="records", force_ascii=False, date_format="iso"
-        )
+        json_data = audit_df.to_json(orient="records", force_ascii=False, date_format="iso")
         st.download_button(
             label="点击下载 JSON",
             data=json_data,

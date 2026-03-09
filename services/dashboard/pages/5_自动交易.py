@@ -149,9 +149,7 @@ else:
         st.success(f"✅ 已绑定账户：`{settings.ibkr_account_id}`")
     with col_acc_actions:
         # 一键撤单按钮（取消所有未完成挂单）
-        if st.button(
-            "🚨 一键撤单", key="emergency_cancel_orders", help="紧急取消所有未完成订单"
-        ):
+        if st.button("🚨 一键撤单", key="emergency_cancel_orders", help="紧急取消所有未完成订单"):
             st.session_state.show_cancel_orders_confirm = True
 
         # 取消绑定账户按钮（隐蔽）
@@ -233,9 +231,7 @@ else:
                         if remaining:
                             st.warning(f"⚠️ 仍有 {len(remaining)} 个订单未完成取消")
                         else:
-                            st.success(
-                                f"✅ 已成功取消 {cancelled_count}/{len(open_trades)} 个挂单"
-                            )
+                            st.success(f"✅ 已成功取消 {cancelled_count}/{len(open_trades)} 个挂单")
 
                     adapter.disconnect()
                 except Exception as e:
@@ -296,9 +292,7 @@ else:
                         ]
 
                         # 写回 .env 文件
-                        env_file.write_text(
-                            "\n".join(new_lines) + "\n", encoding="utf-8"
-                        )
+                        env_file.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
                         # 清除 settings 缓存
                         get_settings.cache_clear()
@@ -341,9 +335,7 @@ toggles = auto_config.get("toggles", {})
 
 with col1:
     st.markdown("**长线账户**")
-    long_buy = st.checkbox(
-        "买入", value=toggles.get("long_term_buy", True), key="toggle_long_buy"
-    )
+    long_buy = st.checkbox("买入", value=toggles.get("long_term_buy", True), key="toggle_long_buy")
     long_sell = st.checkbox(
         "卖出", value=toggles.get("long_term_sell", True), key="toggle_long_sell"
     )
@@ -413,9 +405,7 @@ with st.expander("创建定投计划", expanded=False):
             key="ai_symbol_query",
             help="例如：AAPL / Apple / SPY / Tesla",
         )
-        search_results = (
-            search_symbols_from_yfinance(symbol_query) if symbol_query.strip() else []
-        )
+        search_results = search_symbols_from_yfinance(symbol_query) if symbol_query.strip() else []
         default_symbols = get_default_symbols()
         result_map = {item["label"]: item["symbol"] for item in search_results}
 
@@ -432,15 +422,11 @@ with st.expander("创建定投计划", expanded=False):
             if symbol_query.strip():
                 st.info("未命中搜索结果，已回退到候选标的列表。")
 
-        manual_symbol = st.text_input(
-            "手动输入代码（可选）", value="", key="ai_manual_symbol"
-        )
+        manual_symbol = st.text_input("手动输入代码（可选）", value="", key="ai_manual_symbol")
         if manual_symbol.strip():
             ai_symbol = manual_symbol.strip().upper()
 
-        ai_amount = st.number_input(
-            "每次金额 (USD)", min_value=100.0, value=1000.0, step=100.0
-        )
+        ai_amount = st.number_input("每次金额 (USD)", min_value=100.0, value=1000.0, step=100.0)
     with col_ai_2:
         ai_frequency = st.selectbox(
             "频率",
@@ -453,9 +439,7 @@ with st.expander("创建定投计划", expanded=False):
             index=1,
         )
         ai_start_date = st.date_input("开始日期", value=date.today())
-        ai_max_exec = st.number_input(
-            "最大执行次数（0=无限）", min_value=0, value=0, step=1
-        )
+        ai_max_exec = st.number_input("最大执行次数（0=无限）", min_value=0, value=0, step=1)
 
     if st.button("➕ 创建定投计划", use_container_width=True):
         symbol_clean = str(ai_symbol).strip().upper()
@@ -482,7 +466,7 @@ if "delete_force_confirm" not in st.session_state:
 plans = planner.list_plans()
 if plans:
     # 显示定投计划列表（带删除按钮）
-    for i, p in enumerate(plans):
+    for _i, p in enumerate(plans):
         with st.container():
             col1, col2, col3, col4, col5, col6, col7 = st.columns([2, 2, 1, 1, 1, 1, 1])
 
@@ -655,17 +639,13 @@ with col_exec1:
                                 )
                                 executed_count += 1
                             else:
-                                st.error(
-                                    f"❌ {plan.name}: 执行失败 - {result.error_message}"
-                                )
+                                st.error(f"❌ {plan.name}: 执行失败 - {result.error_message}")
                                 failed_count += 1
                         except Exception as e:
                             st.error(f"❌ {plan.name}: 执行异常 - {str(e)}")
                             failed_count += 1
 
-                    st.markdown(
-                        f"**执行完成**: {executed_count} 成功，{failed_count} 失败"
-                    )
+                    st.markdown(f"**执行完成**: {executed_count} 成功，{failed_count} 失败")
 
         except Exception as e:
             st.error(f"❌ 执行失败：{e}")
@@ -726,9 +706,7 @@ try:
             st.metric("成功次数", success_count)
 
         with col3:
-            total_amount = sum(
-                h.executed_amount for h in history if h.status == "success"
-            )
+            total_amount = sum(h.executed_amount for h in history if h.status == "success")
             st.metric("总投入金额", f"${total_amount:,.2f}")
     else:
         st.info("暂无执行记录")
@@ -757,9 +735,7 @@ dispatcher: AlertDispatcher = st.session_state.alert_dispatcher
 
 with col1:
     st.markdown("**邮件通知**")
-    email_enabled = st.toggle(
-        "启用邮件通知", value=alerts.get("email", {}).get("enabled", False)
-    )
+    email_enabled = st.toggle("启用邮件通知", value=alerts.get("email", {}).get("enabled", False))
     if email_enabled:
         email_recipients = st.text_area("收件人（每行一个）", value=email_recipients)
 
@@ -825,11 +801,7 @@ with col2:
             "email": {
                 "enabled": email_enabled,
                 "recipients": (
-                    [
-                        item.strip()
-                        for item in email_recipients.split("\n")
-                        if item.strip()
-                    ]
+                    [item.strip() for item in email_recipients.split("\n") if item.strip()]
                     if email_enabled
                     else []
                 ),

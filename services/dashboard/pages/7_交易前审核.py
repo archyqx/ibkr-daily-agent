@@ -42,7 +42,7 @@ config = load_account_config()
 # 从配置中提取账户 ID 列表
 accounts_section = config.get("account_types", {})
 account_ids = []
-for account_type, account_config in accounts_section.items():
+for _account_type, account_config in accounts_section.items():
     if isinstance(account_config, dict) and "account_ids" in account_config:
         account_ids.extend(account_config["account_ids"])
 
@@ -111,16 +111,12 @@ with col1:
         symbol = result_map[selected_label]
         st.caption(f"✅ 已选：`{symbol}`（来自 yfinance 搜索）")
     else:
-        symbol = st.selectbox(
-            "或选择默认标的", default_symbols, key="audit_default_symbol"
-        )
+        symbol = st.selectbox("或选择默认标的", default_symbols, key="audit_default_symbol")
         if symbol_query.strip():
             st.info("未命中搜索结果，已回退到候选标的列表。")
 
     side = st.selectbox("交易方向", ["buy", "sell"], index=0, key="audit_side")
-    quantity = st.number_input(
-        "数量", min_value=1, value=100, step=1, key="audit_quantity"
-    )
+    quantity = st.number_input("数量", min_value=1, value=100, step=1, key="audit_quantity")
 
 with col2:
     account_id = st.selectbox(
@@ -277,9 +273,7 @@ with st.spinner("正在执行交易前审核..."):
 
         try:
             analyzer = TradingAgentsAnalyzer(llm_provider="openai")
-            ta_result = analyzer.analyze(
-                ticker=symbol, date=datetime.now().strftime("%Y-%m-%d")
-            )
+            ta_result = analyzer.analyze(ticker=symbol, date=datetime.now().strftime("%Y-%m-%d"))
         except Exception as ta_error:
             logger.warning(f"TradingAgents 分析失败：{ta_error}")
             # 降级处理
