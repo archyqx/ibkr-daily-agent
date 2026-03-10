@@ -197,7 +197,7 @@ def check_postgres_connection() -> HealthStatus:
             with conn.cursor() as cur:
                 # 检查连接并获取活跃连接数
                 cur.execute("""
-                    SELECT 
+                    SELECT
                         COUNT(*) as total_connections,
                         COUNT(*) FILTER (WHERE state = 'active') as active_connections
                     FROM pg_stat_activity

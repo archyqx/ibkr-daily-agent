@@ -205,27 +205,66 @@ ANALYSIS_REPORT_TEMPLATE = """
         <h1>📈 IBKR Daily Agent 分析报告</h1>
         <p>{date}</p>
     </div>
-    
+
     <div class="content">
         <h2>标的分析: {symbol}</h2>
-        
+
         <div class="metric">
             <h3>AI 决策建议</h3>
             <p class="{decision_class}">{decision} ({confidence}% 置信度)</p>
             <p>风险等级: {risk_level}</p>
         </div>
-        
+
         <div class="metric">
             <h3>分析摘要</h3>
             <p>{summary}</p>
         </div>
-        
+
+        <div class="metric">
+            <h3>详细报告</h3>
+            <p>{details}</p>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>本报告由 TradingAgents AI 自动生成，仅供参考，不构成投资建议。</p>
+    </div>
+
+    <div class="content">
+        <h2>标的分析: {symbol}</h2>
+
+        <div class="metric">
+            <h3>AI 决策建议</h3>
+            <p class="{decision_class}">{decision} ({confidence}% 置信度)</p>
+            <p>风险等级: {risk_level}</p>
+        </div>
+
+        <div class="metric">
+            <h3>分析摘要</h3>
+            <p>{summary}</p>
+        </div>
+
+        <div class="metric">
+            <h3>详细报告</h3>
+            <p>{details}</p>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>IBKR Daily Agent © 2026</p>
+    </div>
+
+    <div class="metric">
+        <h3>分析摘要</h3>
+            <p>{summary}</p>
+        </div>
+
         <div class="metric">
             <h3>详细报告</h3>
             <pre>{full_report}</pre>
         </div>
     </div>
-    
+
     <div class="footer">
         <p>本报告由 TradingAgents AI 自动生成，仅供参考，不构成投资建议。</p>
         <p>IBKR Daily Agent © 2026</p>
@@ -256,7 +295,7 @@ DAILY_SUMMARY_TEMPLATE = """
         <h1>📊 每日投资摘要</h1>
         <p>{date}</p>
     </div>
-    
+
     <div class="content">
         <div class="metric">
             <h2>账户概览</h2>
@@ -264,7 +303,7 @@ DAILY_SUMMARY_TEMPLATE = """
             <p><strong>今日盈亏:</strong> <span class="{pnl_class}">${daily_pnl:+,}</span></p>
             <p><strong>持仓市值:</strong> ${positions_value:,.2f}</p>
         </div>
-        
+
         <h2>今日执行</h2>
         <table>
             <tr>
@@ -275,13 +314,13 @@ DAILY_SUMMARY_TEMPLATE = """
             </tr>
             {execution_rows}
         </table>
-        
+
         <h2>明日计划</h2>
         <ul>
             {upcoming_items}
         </ul>
     </div>
-    
+
     <div class="footer">
         <p>IBKR Daily Agent © 2026</p>
     </div>

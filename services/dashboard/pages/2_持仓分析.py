@@ -271,7 +271,7 @@ def get_beta_snapshot(symbol_values: tuple[tuple[str, float], ...], benchmark: s
         return {}, 0.0
 
     calculator = BetaCalculator(benchmark=benchmark)
-    payload = {symbol: value for symbol, value in symbol_values}
+    payload = dict(symbol_values)
 
     async def _calc():
         return await calculator.calculate_portfolio_beta(payload)
@@ -486,7 +486,7 @@ if not benchmark_history.empty:
             y=benchmark_history["close"],
             mode="lines",
             name=benchmark_ticker,
-            line=dict(color="#ff7f0e", width=2),
+            line={"color": "#ff7f0e", "width": 2},
         )
     )
     fig_bench.update_layout(
@@ -729,8 +729,8 @@ fig_line.add_trace(
         y=nav_history["nav"],
         mode="lines+markers",
         name="净资产",
-        line=dict(color="#1f77b4", width=2),
-        marker=dict(size=4),
+        line={"color": "#1f77b4", "width": 2},
+        marker={"size": 4},
     )
 )
 

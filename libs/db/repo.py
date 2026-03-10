@@ -143,14 +143,10 @@ def upsert_evidence(evidence: Evidence) -> tuple[bool, UUID]:
             conn.commit()
             if row and row[0]:
                 return False, row[0]
-            raise RuntimeError(
-                "Evidence conflict detected but existing evidence_id not found"
-            )
+            raise RuntimeError("Evidence conflict detected but existing evidence_id not found")
 
 
-def link_event_evidence(
-    event_id: UUID, evidence_id: UUID, link_id: UUID | None = None
-) -> bool:
+def link_event_evidence(event_id: UUID, evidence_id: UUID, link_id: UUID | None = None) -> bool:
     link_uuid = link_id or uuid.uuid4()
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -889,11 +885,11 @@ def insert_trade_audit(audit: dict[str, object]) -> None:
 
 def soft_delete_invest_plan(plan_id: UUID, deleted_at: datetime | None = None) -> bool:
     """逻辑删除定投计划（软删除）。
-    
+
     Args:
         plan_id: 计划 ID
         deleted_at: 删除时间（默认当前时间）
-    
+
     Returns:
         bool: 是否删除成功
     """
@@ -905,7 +901,7 @@ def soft_delete_invest_plan(plan_id: UUID, deleted_at: datetime | None = None) -
             cur.execute(
                 """
                 UPDATE invest_plans
-                SET 
+                SET
                     status = 'cancelled',
                     deleted_at = %(deleted_at)s,
                     updated_at = %(deleted_at)s
@@ -926,14 +922,14 @@ def insert_nav_record(
     timestamp: datetime | None = None,
 ) -> str:
     """插入净值记录（组合追踪器持久化）。
-    
+
     Args:
         account_id: 账户 ID
         nav: 当前净值
         peak_nav: 峰值净值
         drawdown: 回撤（0~1 体系）
         timestamp: 时间戳（默认当前时间）
-    
+
     Returns:
         str: 记录 ID
     """
@@ -971,10 +967,10 @@ def insert_nav_record(
 
 def get_latest_nav_record(account_id: str) -> dict | None:
     """获取最新的净值记录。
-    
+
     Args:
         account_id: 账户 ID
-    
+
     Returns:
         Optional[dict]: 最新记录，不存在则返回 None
     """
@@ -1000,12 +996,12 @@ def get_nav_history(
     limit: int = 1000,
 ) -> list[dict]:
     """获取净值历史记录。
-    
+
     Args:
         account_id: 账户 ID
         days: 天数（默认 30 天）
         limit: 最大记录数（默认 1000）
-    
+
     Returns:
         List[dict]: 历史记录列表
     """

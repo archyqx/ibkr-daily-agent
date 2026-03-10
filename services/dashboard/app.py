@@ -28,11 +28,10 @@ is_live = settings.ibkr_mode == "live"
 # LIVE 模式全局警示（跨页面水印 + 横幅）
 if is_live:
     # 添加自定义 CSS 实现全屏水印
-    st.markdown(
-        """
+    css_html = f"""
     <style>
     /* 全屏水印 */
-    .live-watermark {
+    .live-watermark {{
         position: fixed;
         top: 50%;
         left: 50%;
@@ -43,9 +42,9 @@ if is_live:
         z-index: 9999;
         pointer-events: none;
         white-space: nowrap;
-    }
+    }}
     /* 顶部固定警示条 */
-    .live-alert-bar {
+    .live-alert-bar {{
         position: fixed;
         top: 0;
         left: 0;
@@ -58,33 +57,32 @@ if is_live:
         font-size: 16px;
         z-index: 10000;
         box-shadow: 0 2px 10px rgba(255,0,0,0.5);
-    }
+    }}
     /* 为主内容添加上边距 */
-    .stApp {
+    .stApp {{
         margin-top: 50px;
-    }
+    }}
     </style>
-    
+
     <div class="live-watermark">🔴 LIVE TRADING</div>
     <div class="live-alert-bar">
-        ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{account_id} | 请谨慎操作
+        ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{getattr(settings, "ibkr_account_id", "Unknown")} | 请谨慎操作
     </div>
-    """.format(account_id=getattr(settings, "ibkr_account_id", "Unknown")),
-        unsafe_allow_html=True,
-    )
+    """
+    st.markdown(css_html, unsafe_allow_html=True)
 
     # 侧边栏警示
     with st.sidebar:
         st.error("""
         ### 🔴 实盘交易模式
-        
+
         **当前连接到 IBKR 实盘账户**
-        
+
         所有交易将：
         - 💰 使用真实资金
         - 📊 产生真实盈亏
         - ⚠️ 无法撤销
-        
+
         **操作前请确认**：
         - ✅ 已充分了解风险
         - ✅ 已设置风险限额

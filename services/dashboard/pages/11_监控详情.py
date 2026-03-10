@@ -280,7 +280,7 @@ try:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("""
-                SELECT 
+                SELECT
                     component_name,
                     status,
                     response_time_ms,

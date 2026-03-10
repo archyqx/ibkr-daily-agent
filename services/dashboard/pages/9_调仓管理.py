@@ -501,7 +501,7 @@ try:
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute("""
-                SELECT 
+                SELECT
                     rebalance_id,
                     account_id,
                     status,
@@ -588,7 +588,7 @@ try:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(
                 """
-                SELECT 
+                SELECT
                     account_id,
                     nav,
                     peak_nav,

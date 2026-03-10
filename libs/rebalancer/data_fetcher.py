@@ -19,6 +19,7 @@ class MarketWindow:
 @dataclass
 class MarketData:
     """市场数据。"""
+
     symbol: str
     close: float
     ma200: float
@@ -46,11 +47,11 @@ class RebalanceDataFetcher:
     @staticmethod
     def fetch_price_data(symbol: str, period: str = "2y") -> dict:
         """获取价格数据（使用 yfinance）。
-        
+
         Args:
             symbol: 标的代码（如 SPY, QQQ）
             period: 时间跨度（默认 2 年）
-        
+
         Returns:
             dict: {close, ma200, peak, history}
         """
@@ -63,10 +64,12 @@ class RebalanceDataFetcher:
             if hist.empty:
                 raise ValueError(f"无法获取 {symbol} 的历史数据")
 
-            closes = hist['Close'].tolist()
+            closes = hist["Close"].tolist()
             current_close = closes[-1]
             peak = max(closes)
-            ma200 = RebalanceDataFetcher.calculate_ma200(closes) if len(closes) >= 200 else closes[-1]
+            ma200 = (
+                RebalanceDataFetcher.calculate_ma200(closes) if len(closes) >= 200 else closes[-1]
+            )
 
             return {
                 "symbol": symbol,

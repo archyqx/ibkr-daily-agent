@@ -31,9 +31,11 @@ class NAVRecord:
 class PortfolioTracker:
     """组合追踪器 - 维护组合峰值和历史回撤（支持数据库持久化）。"""
 
-    def __init__(self, initial_nav: float = 0.0, account_id: str | None = None, use_db: bool = False):
+    def __init__(
+        self, initial_nav: float = 0.0, account_id: str | None = None, use_db: bool = False
+    ):
         """初始化组合追踪器。
-        
+
         Args:
             initial_nav: 初始净值
             account_id: 账户 ID（用于持久化）
@@ -52,9 +54,7 @@ class PortfolioTracker:
         elif initial_nav > 0:
             self._add_record(initial_nav)
 
-    def update(
-        self, current_nav: float, timestamp: datetime | None = None
-    ) -> NAVRecord:
+    def update(self, current_nav: float, timestamp: datetime | None = None) -> NAVRecord:
         """更新组合净值并计算回撤。
 
         Args:
@@ -77,9 +77,7 @@ class PortfolioTracker:
             self.peak_nav = current_nav
 
         # 计算当前回撤（0~1 体系）
-        drawdown = (
-            (self.peak_nav - current_nav) / self.peak_nav if self.peak_nav > 0 else 0.0
-        )
+        drawdown = (self.peak_nav - current_nav) / self.peak_nav if self.peak_nav > 0 else 0.0
 
         # 更新历史最大回撤
         if drawdown > self.max_drawdown:
@@ -191,6 +189,7 @@ class PortfolioTracker:
         except Exception as e:
             # 数据库失败不影响内存操作
             import logging
+
             logger = logging.getLogger(__name__)
             logger.warning(f"Failed to persist NAV record: {e}")
 
@@ -218,6 +217,7 @@ class PortfolioTracker:
                 ]
         except Exception as e:
             import logging
+
             logger = logging.getLogger(__name__)
             logger.warning(f"Failed to load from database: {e}")
             # 回退到初始值
@@ -237,9 +237,7 @@ class PortfolioTracker:
             "current_drawdown": self.get_current_drawdown(),
             "max_drawdown": self.max_drawdown,
             "days_in_drawdown": self.get_days_in_drawdown(0.0),
-            "days_in_significant_drawdown": self.get_days_in_drawdown(
-                0.1
-            ),  # >10% 回撤天数
+            "days_in_significant_drawdown": self.get_days_in_drawdown(0.1),  # >10% 回撤天数
             "recovery_progress": self.get_recovery_progress(),
             "total_records": len(self.nav_history),
         }
