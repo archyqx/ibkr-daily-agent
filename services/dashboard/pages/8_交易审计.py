@@ -7,10 +7,24 @@ from datetime import UTC, datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="交易审计", page_icon="📊", layout="wide")
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[3]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
+
+render_real_account_watermark_if_needed()
 
 st.title("📊 交易审计")
 st.markdown("分析交易执行质量、合规性和绩效归因")
+
+selected_account = render_global_account_selector()
 
 st.markdown("---")
 

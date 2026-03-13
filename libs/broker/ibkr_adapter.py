@@ -56,13 +56,13 @@ class IBKRAdapter:
         auto_reconnect: bool = True,
         max_reconnect_attempts: int = 3,
         reconnect_delay: float = 5.0,
-        expected_mode: str = "paper",  # paper 或 live
+        expected_mode: str | None = None,
         account_whitelist: list[str] | None = None,
     ) -> None:
         self.host: str = host
         self.port: int = port
         self.client_id: int = client_id
-        self.expected_mode: str = expected_mode
+        self.expected_mode: str | None = expected_mode
         self.account_whitelist: list[str] | None = account_whitelist
         self._connected: bool = False
         self._ib: Any = None
@@ -74,10 +74,10 @@ class IBKRAdapter:
         self._reconnect_count: int = 0
 
     def connect(self) -> None:
-        if not IB_ASYNC_AVAILABLE:
+        if not IB_ASYNC_AVAILABLE or IB is None:
             raise ImportError("需要安装 ib_async: pip install ib_async")
 
-        self._ib = IB()  # type: ignore[misc]
+        self._ib = IB()
         self._ib.connect(self.host, self.port, clientId=self.client_id)
         self._connected = True
 
@@ -85,34 +85,11 @@ class IBKRAdapter:
         if accounts:
             self._account_id = accounts[0]
 
-        # 模式校验
-        self._verify_account_mode()
-
-        # 账户白名单校验
         self._verify_account_whitelist()
 
     def _verify_account_mode(self) -> None:
-        """校验实际连接模式与预期模式一致。"""
-        if not self._account_id:
-            return
-
-        # 通过账户 ID 前缀判断模式
-        is_paper = (
-            self._account_id.startswith("D")
-            or self._account_id.startswith("DU")
-            or "paper" in self._account_id.lower()
-        )
-
-        self._actual_mode = "paper" if is_paper else "live"
-
-        # 模式不匹配时拒绝
-        if self._actual_mode != self.expected_mode:
-            self.disconnect()
-            raise IBKRConnectionError(
-                f"账户模式不匹配！预期：{self.expected_mode}, "
-                f"实际：{self._actual_mode}, "
-                f"账户：{self._account_id}"
-            )
+        """校验实际连接模式与预期模式一致（已禁用，因为账户 ID 无法准确判断模式）。"""
+        pass
 
     def _verify_account_whitelist(self) -> None:
         """校验账户在白名单中。"""
@@ -122,8 +99,7 @@ class IBKRAdapter:
         if self._account_id and self._account_id not in self.account_whitelist:
             self.disconnect()
             raise IBKRConnectionError(
-                f"账户 {self._account_id} 不在白名单中！"
-                f"允许的账户：{self.account_whitelist}"
+                f"账户 {self._account_id} 不在白名单中！允许的账户：{self.account_whitelist}"
             )
 
     def disconnect(self) -> None:
@@ -173,35 +149,70 @@ class IBKRAdapter:
             sma=float(data.get("SMA", 0)),
         )
 
-    def fetch_positions_snapshot(
-        self, account_id: str | None = None
-    ) -> list[PositionSnapshot]:
+    def fetch_positions_snapshot(self, account_id: str | None = None) -> list[PositionSnapshot]:
         self._ensure_connected()
         assert self._ib is not None
 
-        positions = self._ib.positions()
+        portfolio_map: dict[tuple[int, str], Any] = {}
+        try:
+            for item in self._ib.portfolio():
+                if account_id and getattr(item, "account", None) != account_id:
+                    continue
+                contract = getattr(item, "contract", None)
+                if not contract:
+                    continue
+                key = (
+                    int(getattr(contract, "conId", 0) or 0),
+                    str(getattr(contract, "symbol", "")),
+                )
+                portfolio_map[key] = item
+        except Exception:
+            portfolio_map = {}
+
+        positions = self._ib.positions(account=account_id) if account_id else self._ib.positions()
         result = []
 
         for pos in positions:
             if not pos.contract:
                 continue
+            if account_id and pos.account != account_id:
+                continue
+
+            key = (
+                int(getattr(pos.contract, "conId", 0) or 0),
+                str(getattr(pos.contract, "symbol", "")),
+            )
+            p_item = portfolio_map.get(key)
+
+            quantity = float(pos.position)
+            avg_cost = float(pos.avgCost or 0)
+            market_price = float(getattr(p_item, "marketPrice", 0.0) or 0.0)
+            market_value = float(getattr(p_item, "marketValue", 0.0) or 0.0)
+            unrealized_pnl = float(getattr(p_item, "unrealizedPNL", 0.0) or 0.0)
+
+            if market_price <= 0 and quantity != 0 and market_value != 0:
+                market_price = market_value / quantity
+            if market_value == 0 and market_price > 0 and quantity != 0:
+                market_value = market_price * quantity
+            if unrealized_pnl == 0 and market_value != 0 and avg_cost != 0 and quantity != 0:
+                unrealized_pnl = market_value - (avg_cost * quantity)
 
             result.append(
                 PositionSnapshot(
                     pos_id=uuid4(),
-                    account_id=account_id or self._account_id or "unknown",
+                    account_id=pos.account or account_id or self._account_id or "unknown",
                     ts=datetime.now(UTC),
                     symbol=pos.contract.symbol,
                     conid=pos.contract.conId,
                     asset_class=pos.contract.secType,
                     exchange=pos.contract.exchange,
                     currency=pos.contract.currency,
-                    quantity=pos.position,
-                    avg_cost=pos.avgCost,  # type: ignore
-                    market_price=pos.marketPrice,  # type: ignore
-                    market_value=pos.marketValue,  # type: ignore
-                    unrealized_pnl=pos.unrealizedPNL,  # type: ignore
-                    realized_pnl=getattr(pos, "realizedPNL", None),
+                    quantity=quantity,
+                    avg_cost=avg_cost,
+                    market_price=market_price,
+                    market_value=market_value,
+                    unrealized_pnl=unrealized_pnl,
+                    realized_pnl=None,
                     sector=None,
                     beta=None,
                 )
@@ -213,17 +224,40 @@ class IBKRAdapter:
         self._ensure_connected()
         assert self._ib is not None
 
-        orders: list[Any] = self._ib.openOrders()  # type: ignore[misc]
+        try:
+            self._ib.reqAllOpenOrders()
+        except Exception:
+            pass
+        try:
+            self._ib.reqOpenOrders()
+        except Exception:
+            pass
+        try:
+            self._ib.sleep(0.3)
+        except Exception:
+            pass
+
+        trades: list[Any] = self._ib.openTrades()  # type: ignore[misc]
         result: list[OrderSnapshot] = []
 
-        for trade in orders:
+        for trade in trades:
             if not trade.order or not trade.contract:
+                continue
+
+            trade_account = getattr(trade.order, "account", None)
+            if account_id and trade_account and str(trade_account) != str(account_id):
+                continue
+
+            status = (
+                str(getattr(trade.orderStatus, "status", "")).lower() if trade.orderStatus else ""
+            )
+            if status in {"filled", "cancelled", "inactive", "api cancelled"}:
                 continue
 
             result.append(
                 OrderSnapshot(
                     order_id=uuid4(),
-                    account_id=account_id or self._account_id or "unknown",
+                    account_id=str(trade_account or account_id or self._account_id or "unknown"),
                     ts=datetime.now(UTC),
                     broker_order_id=str(trade.order.orderId) if trade.order else None,
                     symbol=trade.contract.symbol,
@@ -235,6 +269,36 @@ class IBKRAdapter:
                     quantity=trade.order.totalQuantity,
                     status=trade.orderStatus.status if trade.orderStatus else "Unknown",
                     submitted_at=trade.log[0].time if trade.log else None,
+                )
+            )
+
+        if result:
+            return result
+
+        raw_orders: list[Any] = self._ib.openOrders()  # type: ignore[misc]
+        for order in raw_orders:
+            if not order:
+                continue
+            order_account = getattr(order, "account", None)
+            if account_id and order_account and str(order_account) != str(account_id):
+                continue
+            result.append(
+                OrderSnapshot(
+                    order_id=uuid4(),
+                    account_id=str(order_account or account_id or self._account_id or "unknown"),
+                    ts=datetime.now(UTC),
+                    broker_order_id=str(getattr(order, "orderId", None))
+                    if getattr(order, "orderId", None) is not None
+                    else None,
+                    symbol="unknown",
+                    side=str(getattr(order, "action", "unknown")).lower(),
+                    order_type=str(getattr(order, "orderType", "Unknown")),
+                    tif=str(getattr(order, "tif", "DAY")),
+                    limit_price=getattr(order, "lmtPrice", None),
+                    stop_price=getattr(order, "auxPrice", None),
+                    quantity=getattr(order, "totalQuantity", None),
+                    status="Submitted",
+                    submitted_at=None,
                 )
             )
 
@@ -259,21 +323,15 @@ class IBKRAdapter:
                     fill_id=uuid4(),
                     account_id=account_id or self._account_id or "unknown",
                     ts=fill.time,
-                    broker_order_id=str(fill_any.order.orderId)
-                    if fill_any.order
-                    else None,
+                    broker_order_id=str(fill_any.order.orderId) if fill_any.order else None,
                     symbol=fill_any.contract.symbol if fill_any.contract else "unknown",
-                    side=fill_any.execution.side.lower()
-                    if fill_any.execution
-                    else "unknown",
+                    side=fill_any.execution.side.lower() if fill_any.execution else "unknown",
                     fill_qty=fill_any.execution.shares if fill_any.execution else 0,
                     fill_price=fill_any.execution.price if fill_any.execution else 0,
                     commission=fill_any.commissionReport.commission
                     if fill_any.commissionReport
                     else None,
-                    exchange=fill_any.execution.exchange
-                    if fill_any.execution
-                    else None,
+                    exchange=fill_any.execution.exchange if fill_any.execution else None,
                 )
             )
 
@@ -371,9 +429,7 @@ class IBKRAdapter:
             broker_order_id=broker_order_id,
             symbol=target_trade.contract.symbol if target_trade.contract else "unknown",
             side=target_trade.order.action.lower() if target_trade.order else "unknown",
-            order_type=target_trade.order.orderType
-            if target_trade.order
-            else "Unknown",
+            order_type=target_trade.order.orderType if target_trade.order else "Unknown",
             tif=target_trade.order.tif if target_trade.order else "DAY",
             limit_price=target_trade.order.lmtPrice if target_trade.order else None,
             quantity=target_trade.order.totalQuantity if target_trade.order else None,

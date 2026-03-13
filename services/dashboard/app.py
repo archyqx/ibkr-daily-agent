@@ -1,5 +1,7 @@
 """IBKR Daily Agent Dashboard 主入口 - P0 增强版。"""
 
+# pyright: reportMissingImports=false
+
 import sys
 from pathlib import Path
 
@@ -10,7 +12,6 @@ if str(ROOT_DIR) not in sys.path:
 from datetime import datetime  # noqa: E402
 
 import streamlit as st  # noqa: E402
-import yaml  # noqa: E402
 
 st.set_page_config(
     page_title="IBKR Daily Agent",
@@ -19,18 +20,28 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# 加载账户模式配置
 from libs.settings import get_settings  # noqa: E402
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    get_account_ids,
+    get_active_account_id,
+    get_global_selected_account,
+    set_global_selected_account,
+    init_global_account,
+    is_real_account_global,
+    get_account_type,
+)
 
 settings = get_settings()
 is_live = settings.ibkr_mode == "live"
 
-# LIVE 模式全局警示（跨页面水印 + 横幅）
-if is_live:
-    # 添加自定义 CSS 实现全屏水印
+init_global_account()
+selected_account = get_global_selected_account()
+is_real_account = is_real_account_global() if selected_account else False
+
+if is_live or is_real_account:
+    account_label = selected_account or "Unknown"
     css_html = f"""
     <style>
-    /* 全屏水印 */
     .live-watermark {{
         position: fixed;
         top: 50%;
@@ -43,7 +54,6 @@ if is_live:
         pointer-events: none;
         white-space: nowrap;
     }}
-    /* 顶部固定警示条 */
     .live-alert-bar {{
         position: fixed;
         top: 0;
@@ -58,7 +68,6 @@ if is_live:
         z-index: 10000;
         box-shadow: 0 2px 10px rgba(255,0,0,0.5);
     }}
-    /* 为主内容添加上边距 */
     .stApp {{
         margin-top: 50px;
     }}
@@ -66,12 +75,11 @@ if is_live:
 
     <div class="live-watermark">🔴 LIVE TRADING</div>
     <div class="live-alert-bar">
-        ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{getattr(settings, "ibkr_account_id", "Unknown")} | 请谨慎操作
+        ⚠️ 实盘交易模式 - 所有订单将真实执行 | 账户：{account_label} | 请谨慎操作
     </div>
     """
     st.markdown(css_html, unsafe_allow_html=True)
 
-    # 侧边栏警示
     with st.sidebar:
         st.error("""
         ### 🔴 实盘交易模式
@@ -131,60 +139,110 @@ if health.overall != "healthy":
 
 st.markdown("---")
 
-# 账户选择器 + 关键指标
-account_col, metric1, metric2, metric3, metric4 = st.columns([1.2, 1, 1, 1, 1])
+available_accounts = get_account_ids()
 
+if not available_accounts:
+    st.warning("⚠️ 尚未配置账户，请先在「账户配置」页面添加账户")
+    selected_account = None
+else:
+    st.markdown("### 📁 账户选择")
 
-# 读取账户配置
-def get_available_accounts():
-    """获取可用账户列表。"""
-    config_path = Path("configs/account_dna.yaml")
-    if config_path.exists():
-        with open(config_path, encoding="utf-8") as f:
-            config = yaml.safe_load(f) or {}
-        accounts = config.get("accounts", {})
-        if accounts:
-            return list(accounts.keys())
+    col_account, col_info, col_actions = st.columns([2, 2, 1])
 
-    # 默认账户
-    return ["主账户", "长线账户", "短线账户"]
+    with col_account:
+        current_global = get_global_selected_account()
+        active_account = get_active_account_id()
+        default_index = 0
+        if current_global and current_global in available_accounts:
+            default_index = available_accounts.index(current_global)
+        elif active_account and active_account in available_accounts:
+            default_index = available_accounts.index(active_account)
 
+        selected_account = st.selectbox(
+            "选择账户",
+            available_accounts,
+            index=default_index,
+            help="选择要查看的账户（全局生效）",
+            label_visibility="collapsed",
+        )
 
-with account_col:
-    # 账户切换下拉框
-    available_accounts = get_available_accounts()
-    selected_account = st.selectbox(
-        "📁 切换账户",
-        available_accounts,
-        index=0,
-        help="选择要查看的账户配置",
-    )
+        if selected_account:
+            set_global_selected_account(selected_account)
 
-    # 显示账户信息
-    config_path = Path("configs/account_dna.yaml")
-    if config_path.exists():
-        with open(config_path, encoding="utf-8") as f:
-            config = yaml.safe_load(f) or {}
-        account_config = config.get("accounts", {}).get(selected_account, {})
+    with col_info:
+        if selected_account:
+            acc_type = get_account_type(selected_account)
+            if acc_type == "real":
+                st.error(f"⚠️ 真实账户: `{selected_account}` - 谨慎操作")
+            elif acc_type == "paper":
+                st.info(f"🧪 模拟账户: `{selected_account}`")
+            else:
+                st.caption(f"账户: `{selected_account}`")
 
-        if account_config:
-            rebalance = account_config.get("rebalance", {})
-            st.caption(
-                f"调仓频率：{rebalance.get('frequency', 'N/A')} | "
-                f"调仓阈值：±{rebalance.get('threshold_pct', 'N/A')}%"
-            )
+    with col_actions:
+        if st.button("🔄 刷新数据", help="重新加载账户数据"):
+            st.rerun()
+
+st.markdown("---")
+
+st.markdown("### 📊 账户概览")
+
+metric1, metric2, metric3, metric4 = st.columns(4)
+
+account_snapshot = None
+if selected_account:
+    try:
+        from services.dashboard.utils.ibkr_connection import get_account_snapshot_cached
+
+        account_snapshot = get_account_snapshot_cached(selected_account, ttl_seconds=30)
+    except Exception:
+        pass
 
 with metric1:
-    st.metric(label="💰 净资产", value="$100,000", delta="+2.3%")
+    if account_snapshot:
+        st.metric(
+            label="💰 净资产",
+            value=f"${float(account_snapshot.get('net_liquidation', 0)):,.0f}",
+            delta=None,
+        )
+    elif selected_account:
+        try:
+            from libs.db import repo as db_repo
+
+            latest_nav = db_repo.get_latest_nav_record(selected_account)
+            if latest_nav and "nav" in latest_nav:
+                st.metric(label="💰 净资产", value=f"${latest_nav['nav']:,.0f}", delta=None)
+            else:
+                st.metric(label="💰 净资产", value="待同步", delta=None)
+        except Exception:
+            st.metric(label="💰 净资产", value="待同步", delta=None)
+    else:
+        st.metric(label="💰 净资产", value="--", delta=None)
 
 with metric2:
-    st.metric(label="💵 可用现金", value="$40,000", delta="10%")
+    if account_snapshot:
+        st.metric(
+            label="💵 可用现金",
+            value=f"${float(account_snapshot.get('available_funds', 0)):,.0f}",
+            delta=None,
+        )
+    else:
+        st.metric(label="💵 可用现金", value="待同步", delta=None)
 
 with metric3:
-    st.metric(label="📈 持仓市值", value="$60,000", delta="+3.8%")
+    if account_snapshot:
+        gross = float(account_snapshot.get("gross_position_value", 0) or 0)
+        st.metric(label="📈 持仓市值", value=f"${gross:,.0f}", delta=None)
+    else:
+        st.metric(label="📈 持仓市值", value="待同步", delta=None)
 
 with metric4:
-    st.metric(label="📊 今日盈亏", value="+$500", delta="+0.5%")
+    if account_snapshot:
+        pnl = float(account_snapshot.get("unrealized_pnl", 0) or 0)
+        pnl_str = f"+${pnl:,.0f}" if pnl >= 0 else f"-${abs(pnl):,.0f}"
+        st.metric(label="📊 未实现盈亏", value=pnl_str, delta=None)
+    else:
+        st.metric(label="📊 今日盈亏", value="--", delta=None)
 
 st.markdown("---")
 
@@ -193,90 +251,106 @@ st.markdown("### ▶️ 实时任务看板")
 
 task_col1, task_col2, task_col3 = st.columns(3)
 
-with task_col1:
-    st.markdown("**🔥 运行中 (2)**")
-    # 模拟运行中任务
-    st.progress(0.65, text="AAPL 深度分析... 65%")
-    st.caption("预计完成: 2分钟后")
-    st.progress(0.30, text="QQQM 定投执行...")
-    st.caption("已买入: $300 / $1000")
+# 从 Redis 获取真实任务状态
+try:
+    from libs.task_tracker.redis_store import RedisTaskStore
 
-with task_col2:
-    st.markdown("**⏳ 待执行 (3)**")
-    st.caption("• 09:30 开盘扫描")
-    st.caption("• 14:00 再平衡检查")
-    st.caption("• 16:00 日终报告生成")
+    task_store = RedisTaskStore()
+    running_tasks = task_store.list_tasks(status="running", limit=5)
+    pending_tasks = task_store.list_tasks(status="pending", limit=5)
+    completed_tasks = task_store.list_tasks(status="completed", limit=5)
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    if st.button("📅 查看完整日程", use_container_width=True):
-        st.switch_page("pages/3_定期分析.py")
+    with task_col1:
+        st.markdown(f"**🔥 运行中 ({len(running_tasks)})**")
+        if running_tasks:
+            for task in running_tasks[:3]:
+                progress = task.get("progress", 0)
+                name = task.get("name", task.get("task_type", "未知任务"))
+                st.progress(progress / 100, text=f"{name}... {progress}%")
+        else:
+            st.caption("暂无运行中的任务")
 
-with task_col3:
-    st.markdown("**✅ 最近完成**")
-    st.success("SPY 分析完成 → Buy 85%")
-    st.info("TSLA 定投成功 $1000")
-    st.warning("VIX 波动率告警 > 20")
+    with task_col2:
+        st.markdown(f"**⏳ 待执行 ({len(pending_tasks)})**")
+        if pending_tasks:
+            for task in pending_tasks[:3]:
+                name = task.get("name", task.get("task_type", "未知任务"))
+                st.caption(f"• {name}")
+        else:
+            st.caption("暂无待执行任务")
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        if st.button("📅 查看完整日程", use_container_width=True):
+            st.switch_page("pages/3_定期分析.py")
+
+    with task_col3:
+        st.markdown(f"**✅ 最近完成 ({len(completed_tasks)})**")
+        if completed_tasks:
+            for task in completed_tasks[:3]:
+                name = task.get("name", task.get("task_type", "未知任务"))
+                status_icon = "✅" if task.get("status") == "completed" else "⚠️"
+                st.caption(f"{status_icon} {name}")
+        else:
+            st.caption("暂无已完成的任务")
+
+except Exception as e:
+    # Redis 未连接时显示占位
+    with task_col1:
+        st.markdown("**🔥 运行中 (0)**")
+        st.caption("暂无运行中的任务")
+
+    with task_col2:
+        st.markdown("**⏳ 待执行 (0)**")
+        st.caption("暂无待执行任务")
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        if st.button("📅 查看完整日程", use_container_width=True):
+            st.switch_page("pages/3_定期分析.py")
+
+    with task_col3:
+        st.markdown("**✅ 最近完成 (0)**")
+        st.caption("暂无已完成的任务")
 
 st.markdown("---")
 
-# 活跃限价单面板
 st.markdown("### 📋 活跃限价单")
 
-orders_data = [
-    {
-        "symbol": "AAPL",
-        "side": "BUY",
-        "price": 150.0,
-        "quantity": 100,
-        "status": "未成交",
-        "analyzed": True,
-        "analysis_decision": "Buy",
-        "analysis_confidence": 0.85,
-    },
-    {
-        "symbol": "TSLA",
-        "side": "SELL",
-        "price": 250.0,
-        "quantity": 50,
-        "status": "部分成交 30/50",
-        "analyzed": False,
-        "analysis_decision": None,
-        "analysis_confidence": None,
-    },
-]
+orders_data = []
+if selected_account:
+    try:
+        from services.dashboard.utils.ibkr_connection import get_open_orders_cached
 
-for order in orders_data:
-    col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
+        orders_data = get_open_orders_cached(selected_account, ttl_seconds=15)
+    except Exception as exc:
+        st.warning(f"获取订单失败: {exc}")
 
-    with col1:
-        analysis_badge = "✅ 已分析" if order["analyzed"] else "⚠️ 未分析"
-        st.markdown(
-            f"""
-        **{order["symbol"]}** {order["side"]} ${order["price"]} x{order["quantity"]}
-        <br><small>状态: <b>{order["status"]}</b> | {analysis_badge}</small>
-        """,
-            unsafe_allow_html=True,
-        )
+if not orders_data:
+    st.info("暂无活跃限价单")
+else:
+    for order in orders_data:
+        col1, col2, col3, col4 = st.columns([2, 1, 1, 1])
 
-        if order["analyzed"]:
-            st.caption(
-                f"AI建议: {order['analysis_decision']} ({order['analysis_confidence']:.0%}置信度)"
+        with col1:
+            filled = order.get("filled", 0)
+            qty = order.get("quantity", 0)
+            status_text = order.get("status", "未成交")
+            if filled > 0 and filled < qty:
+                status_text = f"部分成交 {filled}/{qty}"
+            st.markdown(
+                f"""
+            **{order["symbol"]}** {order["side"]} ${order["price"]:.2f} x{order["quantity"]}
+            <br><small>状态: <b>{status_text}</b></small>
+            """,
+                unsafe_allow_html=True,
             )
 
-    with col2:
-        if not order["analyzed"]:
-            if st.button(f"🤖 分析 {order['symbol']}", key=f"analyze_{order['symbol']}"):
-                st.toast(f"正在分析 {order['symbol']}...")
-        else:
-            st.caption("分析完成")
+        with col2:
+            if st.button(f"📝 修改", key=f"modify_{order.get('order_id', '')}"):
+                st.info("跳转到订单修改页面")
 
-    with col3:
-        if st.button("📝 修改", key=f"modify_{order['symbol']}"):
-            st.info("跳转到订单修改页面")
-
-    with col4:
-        if st.button("❌ 取消", key=f"cancel_{order['symbol']}"):
-            st.warning(f"确认取消 {order['symbol']} 订单？")
+        with col3:
+            if st.button("❌ 取消", key=f"cancel_{order.get('order_id', '')}"):
+                st.warning(f"确认取消订单？")
 
 st.markdown("---")
 

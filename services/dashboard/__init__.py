@@ -1,4 +1,2 @@
 # Dashboard 服务
-from services.dashboard.app import main
-
-__all__ = ["main"]
+# 注意：Streamlit 应用通过 streamlit run 命令启动，不在此处导入

@@ -43,10 +43,50 @@ def _upsert_env_value(env_path: Path, key: str, value: str) -> None:
 
 
 def _is_real_account(account_id: str) -> bool:
-    """判断是否为真实账户"""
-    if account_id.upper().startswith("D") or account_id.upper().startswith("DU"):
+    account_lower = account_id.lower()
+    if account_id.upper().startswith(("D", "DU")) or any(
+        keyword in account_lower for keyword in ["paper", "sim", "test"]
+    ):
         return False
     return True
+
+
+def _save_accounts_to_config():
+    """保存账户配置到 YAML 文件。"""
+    all_accounts = st.session_state.linked_accounts + st.session_state.temp_accounts
+
+    new_account_section = {
+        "id": st.session_state.current_active_account,
+        "base_currency": "USD",
+        "timezone": "Asia/Shanghai",
+        "broker": {
+            "paper": not _is_real_account(st.session_state.current_active_account)
+            if st.session_state.current_active_account
+            else True,
+            "ibkr": {
+                "gateway_host": settings.ibkr_gateway_host,
+                "gateway_port": settings.ibkr_gateway_port_auto,
+            },
+        },
+        "linked_accounts": [
+            {
+                "id": acc["id"],
+                "type": acc["type"],
+                "added_at": acc["added_at"],
+                "active": acc["id"] == st.session_state.current_active_account,
+                "temporary": acc.get("temporary", False),
+                "confirmed_for_live": acc.get("confirmed_for_live", False),
+            }
+            for acc in all_accounts
+        ],
+    }
+
+    config["account"] = new_account_section
+
+    config_path = Path("configs/account_dna.yaml")
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.dump(config, f, allow_unicode=True, default_flow_style=False)
 
 
 if "discovered_accounts" not in st.session_state:
@@ -163,91 +203,80 @@ with col3:
 st.markdown("---")
 st.subheader("连接测试")
 
-if st.button("🔗 测试连接", type="primary"):
-    with st.spinner("正在连接..."):
-        try:
-            import subprocess
+col_connect, col_clear = st.columns([1, 1])
 
-            from ib_async import IB
+with col_connect:
+    if st.button("🔗 测试连接", type="primary"):
+        with st.spinner("正在连接..."):
+            try:
+                from ib_async import IB
 
-            test_host = str(gateway_host)
-            if test_host in ("127.0.0.1", "localhost"):
-                try:
-                    result = subprocess.run(
-                        ["bash", "-c", "ip route | grep default | awk '{print $3}'"],
-                        capture_output=True,
-                        text=True,
-                        timeout=3,
-                    )
-                    if result.returncode == 0 and result.stdout.strip():
-                        wsl_gateway = result.stdout.strip()
-                        st.info(f"检测到 WSL 环境，将使用 Windows 主机地址：{wsl_gateway}")
-                        test_host = wsl_gateway
-                except Exception:
-                    pass
+                test_host = str(gateway_host)
+                if test_host in ("172.19.219.26", "") or test_host.startswith("172."):
+                    test_host = "127.0.0.1"
+                    st.info(f"WSL2 环境检测：使用本地地址 127.0.0.1")
 
-            ib = IB()
-            ib.connect(test_host, int(gateway_port), clientId=int(client_id))
-            accounts = ib.managedAccounts()
-            ib.disconnect()
+                ib = IB()
+                ib.connect(test_host, int(gateway_port), clientId=int(client_id))
+                accounts = ib.managedAccounts()
+                ib.disconnect()
 
-            st.session_state.discovered_accounts = accounts
+                st.session_state.discovered_accounts = list(accounts) if accounts else []
+                st.success(f"✅ 连接成功！发现账户：{accounts}")
 
-            st.success(f"✅ 连接成功！发现账户：{accounts}")
+            except Exception as e:
+                st.error(f"❌ 连接失败：{e}")
+                st.code(f"错误详情：{type(e).__name__}: {str(e)}")
+                st.markdown("**排查建议**：")
+                st.markdown("1. 确认 IB Gateway 已启动并登录")
+                st.markdown("2. 确认端口正确（Paper=4001, Live=4002）")
+                st.markdown("3. 确认 TWS/Gateway 设置中启用了 API 连接")
+                st.markdown("4. WSL2 环境下应使用 `127.0.0.1` 作为 Gateway Host")
 
-            if accounts:
-                st.markdown("### 已发现的账户")
+with col_clear:
+    if st.button("🗑️ 清除发现", type="secondary"):
+        st.session_state.discovered_accounts = []
+        st.rerun()
 
-                for acc in accounts:
-                    acc_type = "真实" if _is_real_account(acc) else "模拟"
-                    checkbox_key = f"select_account_{acc}"
+if st.session_state.discovered_accounts:
+    st.markdown("### 已发现的账户")
 
-                    if _is_real_account(acc):
-                        col_left, col_right = st.columns([5, 1])
-                        with col_left:
-                            st.warning(f"⚠️ 真实账户: `{acc}` - 需要额外确认后才能激活交易")
-                        with col_right:
-                            st.write("")
-                    else:
-                        st.info(f"💡 模拟账户: `{acc}`")
+    for acc in st.session_state.discovered_accounts:
+        acc_type = "真实" if _is_real_account(acc) else "模拟"
 
-                    if acc not in [a["id"] for a in st.session_state.linked_accounts]:
-                        if st.checkbox(f"添加账户 `{acc}` ({acc_type})", key=checkbox_key):
-                            if _is_real_account(acc):
-                                st.session_state.selected_account_ids.append(acc)
-                                st.success(f"账户 {acc} 已标记为待添加（真实账户需额外确认）")
-                            else:
-                                st.session_state.selected_account_ids.append(acc)
-                                st.success(f"账户 {acc} 已添加到待添加列表")
-                    else:
-                        st.info(f"✅ 账户 `{acc}` 已添加")
+        is_already_added = any(a["id"] == acc for a in st.session_state.linked_accounts)
 
-        except Exception as e:
-            st.error(f"❌ 连接失败：{e}")
+        col_info, col_btn = st.columns([4, 1])
 
-if st.button("➕ 添加选中账户", type="secondary"):
-    added_any = False
-    for account_id in st.session_state.selected_account_ids:
-        if not any(acc["id"] == account_id for acc in st.session_state.linked_accounts):
-            is_real = _is_real_account(account_id)
+        with col_info:
+            if _is_real_account(acc):
+                if is_already_added:
+                    st.success(f"✅ 真实账户: `{acc}` - 已添加")
+                else:
+                    st.warning(f"⚠️ 真实账户: `{acc}` - 需要额外确认后才能激活交易")
+            else:
+                if is_already_added:
+                    st.success(f"✅ 模拟账户: `{acc}` - 已添加")
+                else:
+                    st.info(f"💡 模拟账户: `{acc}`")
 
-            new_account = {
-                "id": account_id,
-                "type": "real" if is_real else "paper",
-                "added_at": str(__import__("datetime").datetime.now()),
-                "active": False,
-                "temporary": False,
-                "confirmed_for_live": is_real and st.session_state.live_account_warning_accepted,
-            }
-
-            st.session_state.linked_accounts.append(new_account)
-            added_any = True
-
-    if added_any:
-        st.session_state.selected_account_ids = []
-        st.success("✅ 已添加账户")
-    else:
-        st.info("⚠️ 没有新账户需要添加")
+        with col_btn:
+            if not is_already_added:
+                if st.button("➕ 添加", key=f"add_acc_{acc}"):
+                    is_real = _is_real_account(acc)
+                    new_account = {
+                        "id": acc,
+                        "type": "real" if is_real else "paper",
+                        "added_at": str(__import__("datetime").datetime.now()),
+                        "active": True,
+                        "temporary": False,
+                        "confirmed_for_live": False,
+                    }
+                    st.session_state.linked_accounts.append(new_account)
+                    st.session_state.current_active_account = acc
+                    _save_accounts_to_config()
+                    st.success(f"✅ 账户 `{acc}` 已添加并保存！")
+                    st.rerun()
 
 st.markdown("---")
 st.subheader("临时账户管理")

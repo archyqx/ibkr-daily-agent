@@ -22,11 +22,24 @@ if str(ROOT_DIR) not in sys.path:
 
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 st.set_page_config(page_title="调仓管理", page_icon="⚖️", layout="wide")
+
+render_real_account_watermark_if_needed()
+
+st.title("⚖️ 调仓管理")
+st.markdown("周频调仓系统 - 基于 MA200 趋势判断与回撤应对")
+
+selected_account = render_global_account_selector()
+
+st.markdown("---")
 
 
 @st.cache_data(ttl=3600)
@@ -592,14 +605,14 @@ try:
                     account_id,
                     nav,
                     peak_nav,
-                    drawdown,
-                    recorded_at as timestamp
+drawdown,
+                     recorded_at as timestamp
                 FROM nav_records
                 WHERE account_id = %s
                 ORDER BY recorded_at DESC
                 LIMIT 90
             """,
-                (config.get("account_id", "DU1234567"),),
+                (config.get("account", {}).get("id") or "",),
             )
             nav_history = cur.fetchall()
 

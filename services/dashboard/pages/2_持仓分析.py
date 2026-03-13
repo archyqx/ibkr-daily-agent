@@ -11,7 +11,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import asyncio  # noqa: E402
 import random  # noqa: E402
-from datetime import UTC, datetime, timedelta  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
 from typing import cast  # noqa: E402
 
 import pandas as pd  # noqa: E402
@@ -20,34 +20,36 @@ import plotly.graph_objects as go  # noqa: E402
 import streamlit as st  # noqa: E402
 import yaml  # noqa: E402
 
-from libs.broker.ibkr_adapter import IBKRAdapter  # noqa: E402
 from libs.data_services_domain.openbb_adapter import OpenBBAdapter  # noqa: E402
 from libs.db.repo import latest_positions_snapshot  # noqa: E402
 from libs.evidence import DecisionSynthesizer, EvidencePackBuilder  # noqa: E402
 from libs.portfolio.beta_calculator import BetaCalculator  # noqa: E402
 from libs.settings import get_settings  # noqa: E402
 from libs.tradingagents_adapter.analyzer import TradingAgentsAnalyzer  # noqa: E402
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
+
+render_real_account_watermark_if_needed()
 
 st.title("📊 持仓分析")
 st.markdown("查看持仓详情、盈亏分析和趋势图表")
+
+selected_account = render_global_account_selector()
 
 st.markdown("---")
 
 
 @st.cache_data(ttl=30)
-def get_positions():
-    settings = get_settings()
-    account_id = settings.ibkr_account_id
-    host = settings.ibkr_gateway_host
-    port = settings.ibkr_gateway_port_auto
-    client_id = settings.ibkr_client_id
-
-    config_path = Path("configs/account_dna.yaml")
-    if config_path.exists():
-        with open(config_path, encoding="utf-8") as f:
-            cfg = yaml.safe_load(f) or {}
-        account_cfg = cfg.get("account", {})
-        account_id = account_cfg.get("id", account_id)
+def get_positions(account_id: str | None = None):
+    if not account_id:
+        config_path = Path("configs/account_dna.yaml")
+        if config_path.exists():
+            with open(config_path, encoding="utf-8") as f:
+                cfg = yaml.safe_load(f) or {}
+            account_cfg = cfg.get("account", {})
+            account_id = account_cfg.get("id", settings.ibkr_account_id)
 
     holding_source = "unavailable"
     price_source = "unavailable"
@@ -55,51 +57,57 @@ def get_positions():
     price_asof = "-"
 
     rows = []
-    try:
-        adapter = IBKRAdapter(host=host, port=int(port), client_id=int(client_id))
-        adapter.connect()
+    if account_id:
         try:
-            snaps = adapter.fetch_positions_snapshot(account_id=account_id)
-        finally:
-            adapter.disconnect()
+            from services.dashboard.utils.ibkr_connection import get_positions_cached
 
-        for p in snaps:
-            rows.append(
-                {
-                    "account_id": p.account_id or "unknown",
-                    "symbol": p.symbol,
-                    "quantity": float(p.quantity),
-                    "avg_cost": float(p.avg_cost or 0),
-                    "current_price": float(p.market_price or 0),
-                    "market_value": float(p.market_value or 0),
-                    "unrealized_pnl": float(p.unrealized_pnl or 0),
-                    "pnl_pct": 0.0,
-                    "sector": p.sector or "Unknown",
-                }
-            )
-        holding_source = "ibkr-positions"
-    except Exception as ibkr_error:
-        reason = f"IBKR持仓失败: {ibkr_error}"
-        try:
-            cached = latest_positions_snapshot(account_id) if account_id else []
-            for p in cached:
+            detailed = get_positions_cached(account_id, ttl_seconds=30)
+            for p in detailed:
                 rows.append(
                     {
-                        "account_id": p.account_id or "unknown",
-                        "symbol": p.symbol,
-                        "quantity": float(p.quantity),
-                        "avg_cost": float(p.avg_cost or 0),
-                        "current_price": float(p.market_price or 0),
-                        "market_value": float(p.market_value or 0),
-                        "unrealized_pnl": float(p.unrealized_pnl or 0),
+                        "account_id": account_id,
+                        "symbol": str(p.get("symbol", "-")),
+                        "quantity": float(p.get("quantity", 0) or 0),
+                        "avg_cost": float(p.get("avg_cost", 0) or 0),
+                        "current_price": float(p.get("market_price", 0) or 0),
+                        "market_value": float(p.get("market_value", 0) or 0),
+                        "unrealized_pnl": float(p.get("unrealized_pnl", 0) or 0),
                         "pnl_pct": 0.0,
-                        "sector": p.sector or "Unknown",
+                        "sector": "Unknown",
+                        "asset_class": p.get("asset_class", "-"),
+                        "exchange": p.get("exchange", "-"),
+                        "currency": p.get("currency", "USD"),
+                        "conid": p.get("conid", "-"),
                     }
                 )
             if rows:
-                holding_source = "db-positions"
-        except Exception as db_error:
-            reason = f"{reason}; DB持仓失败: {db_error}"
+                holding_source = "ibkr-portfolio"
+            else:
+                holding_source = "ibkr-empty"
+        except Exception as ibkr_error:
+            reason = f"IBKR持仓失败: {ibkr_error}"
+            try:
+                cached = latest_positions_snapshot(account_id) if account_id else []
+                for p in cached:
+                    rows.append(
+                        {
+                            "account_id": p.account_id or "unknown",
+                            "symbol": p.symbol,
+                            "quantity": float(p.quantity),
+                            "avg_cost": float(p.avg_cost or 0),
+                            "current_price": float(p.market_price or 0),
+                            "market_value": float(p.market_value or 0),
+                            "unrealized_pnl": float(p.unrealized_pnl or 0),
+                            "pnl_pct": 0.0,
+                            "sector": p.sector or "Unknown",
+                        }
+                    )
+                if rows:
+                    holding_source = "db-positions"
+            except Exception as db_error:
+                reason = f"{reason}; DB持仓失败: {db_error}"
+    else:
+        reason = "未选择账户"
 
     if not rows:
         return (
@@ -158,7 +166,7 @@ def get_positions():
             refreshed_rows.append(refreshed)
 
         price_source = "openbb-primary"
-        price_asof = latest_openbb_date or datetime.now(UTC).isoformat()
+        price_asof = latest_openbb_date or datetime.now(timezone.utc).isoformat()
         return (
             pd.DataFrame(refreshed_rows),
             {
@@ -172,7 +180,7 @@ def get_positions():
         price_source = (
             "ibkr-price-fallback" if holding_source == "ibkr-positions" else "db-price-fallback"
         )
-        price_asof = datetime.now(UTC).isoformat()
+        price_asof = datetime.now(timezone.utc).isoformat()
         reason = (
             f"{reason}; OpenBB价格失败: {openbb_error}"
             if reason
@@ -288,7 +296,7 @@ def get_beta_snapshot(symbol_values: tuple[tuple[str, float], ...], benchmark: s
     return result.position_betas, float(result.portfolio_beta)
 
 
-positions, positions_meta = get_positions()
+positions, positions_meta = get_positions(account_id=selected_account)
 nav_history = get_nav_history()
 settings = get_settings()
 benchmark_ticker = settings.yfinance_default_benchmark
@@ -327,29 +335,7 @@ if positions_reason:
 if benchmark_reason:
     st.caption(f"基准降级原因：{benchmark_reason}")
 
-account_values = []
-if "account_id" in positions.columns:
-    account_values = [
-        str(item) for item in positions["account_id"].dropna().tolist() if str(item).strip()
-    ]
-account_options = ["总账户"]
-for item in sorted(set(account_values)):
-    if item not in account_options:
-        account_options.append(item)
-
-selected_account_view = st.selectbox(
-    "账户视图",
-    options=account_options,
-    index=0,
-    help="总账户会聚合所有持仓；分账户视图仅展示该账户持仓。",
-)
-
-if selected_account_view == "总账户":
-    positions_view = positions.copy()
-else:
-    positions_view = positions[positions["account_id"].astype(str) == selected_account_view].copy()
-
-st.caption(f"当前视图：`{selected_account_view}`，持仓条目：`{len(positions_view)}`")
+st.caption(f"当前账户：`{selected_account or '未选择'}`，持仓条目：`{len(positions)}`")
 
 
 @st.cache_resource
@@ -360,9 +346,21 @@ def get_ta_analyzer(llm_provider: str) -> TradingAgentsAnalyzer:
 # 关键指标
 col1, col2, col3, col4 = st.columns(4)
 
-total_market_value = positions_view["market_value"].sum()
-total_pnl = positions_view["unrealized_pnl"].sum()
-cost_basis = total_market_value - total_pnl
+if not positions.empty and selected_account:
+    try:
+        from services.dashboard.utils.ibkr_connection import get_account_snapshot_cached
+
+        _snapshot = get_account_snapshot_cached(selected_account, ttl_seconds=30)
+        total_market_value = float(_snapshot.get("gross_position_value", 0) if _snapshot else 0)
+        total_pnl = float(_snapshot.get("unrealized_pnl", 0) if _snapshot else 0)
+    except Exception:
+        total_market_value = 0
+        total_pnl = 0
+else:
+    total_market_value = 0
+    total_pnl = 0
+
+cost_basis = total_market_value - total_pnl if total_market_value > 0 else 1
 total_pnl_pct = (total_pnl / cost_basis) * 100 if cost_basis > 0 else 0.0
 
 with col1:
@@ -372,85 +370,89 @@ with col2:
     st.metric("未实现盈亏", f"${total_pnl:,.2f}", f"{total_pnl_pct:.2f}%")
 
 with col3:
-    st.metric("持仓数量", len(positions_view))
+    st.metric("持仓数量", len(positions))
 
 with col4:
-    if not positions_view.empty:
-        market_pairs = [
-            (idx, float(v)) for idx, v in enumerate(positions_view["market_value"].tolist())
-        ]
-        top_idx = max(market_pairs, key=lambda x: x[1])[0]
-        top_holding = str(positions_view.iloc[top_idx]["symbol"])
+    if not positions.empty:
+        qty_pairs = [(idx, float(v)) for idx, v in enumerate(positions["quantity"].tolist())]
+        top_idx = max(qty_pairs, key=lambda x: x[1])[0]
+        top_holding = str(positions.iloc[top_idx]["symbol"])
     else:
         top_holding = "-"
     st.metric("最大持仓", top_holding)
 
-symbol_values = tuple(
-    sorted(
-        (
-            str(row["symbol"]),
-            float(row["market_value"]),
-        )
-        for _, row in positions_view.iterrows()
-    )
-)
-beta_map, portfolio_beta_est = get_beta_snapshot(symbol_values, benchmark_ticker)
-
-if not positions_view.empty:
-    positions_view["beta_est"] = [
-        float(beta_map.get(str(sym), 1.0)) for sym in positions_view["symbol"].tolist()
-    ]
-else:
-    positions_view["beta_est"] = []
+symbol_values = tuple((str(row["symbol"]), 1.0) for _, row in positions.iterrows())
 
 top3_concentration = 0.0
-if total_market_value > 0 and not positions_view.empty:
-    market_values = sorted(
-        [float(x) for x in positions_view["market_value"].tolist()], reverse=True
-    )
-    top3_concentration = (sum(market_values[:3]) / total_market_value) * 100
+if not positions.empty and len(positions) >= 3:
+    top3_quantities = positions.nlargest(3, "quantity")["quantity"].tolist()
+    total_quantity = positions["quantity"].sum()
+    if total_quantity > 0:
+        top3_concentration = (sum(top3_quantities) / total_quantity) * 100
 
-win_rate = 0.0
-if not positions_view.empty:
-    win_rate = (
-        len(positions_view[positions_view["unrealized_pnl"] > 0]) / len(positions_view)
-    ) * 100
-
-high_beta_exposure = 0.0
-if total_market_value > 0 and not positions_view.empty:
-    high_beta_exposure = (
-        positions_view[positions_view["beta_est"] > 1.0]["market_value"].sum() / total_market_value
-    ) * 100
-
-st.subheader("📐 结构与风险细化指标")
+st.subheader("📐 持仓结构指标")
 col_r1, col_r2, col_r3, col_r4 = st.columns(4)
 with col_r1:
-    st.metric("Top3 集中度", f"{top3_concentration:.2f}%")
+    st.metric("Top3 持仓集中度", f"{top3_concentration:.2f}%")
 with col_r2:
-    st.metric("盈利持仓占比", f"{win_rate:.2f}%")
+    st.metric("持仓数量", f"{len(positions)}")
 with col_r3:
-    st.metric("组合 Beta(估算)", f"{portfolio_beta_est:.2f}")
+    selected_account_str = str(selected_account) if selected_account is not None else ""
+    st.metric(
+        "账户类型",
+        "真实"
+        if selected_account_str and not selected_account_str.startswith(("D", "DU"))
+        else "模拟",
+    )
 with col_r4:
-    st.metric("高Beta暴露(>1)", f"{high_beta_exposure:.2f}%")
+    st.metric("数据来源", "IBKR 实时")
 
 st.markdown("---")
 
-# 持仓表格
 st.subheader("持仓明细")
-st.dataframe(
-    positions_view.style.format(
-        {
-            "avg_cost": "${:.2f}",
-            "current_price": "${:.2f}",
-            "market_value": "${:,.2f}",
-            "unrealized_pnl": "${:,.2f}",
-            "pnl_pct": "{:.2f}%",
-            "beta_est": "{:.2f}",
-        }
-    ),
-    use_container_width=True,
-    hide_index=True,
-)
+
+if positions.empty:
+    st.info("暂无持仓数据")
+else:
+    display_data = []
+    if selected_account:
+        try:
+            from services.dashboard.utils.ibkr_connection import get_positions_cached
+
+            detailed_positions = get_positions_cached(selected_account, ttl_seconds=60)
+            if detailed_positions:
+                for row in detailed_positions:
+                    display_data.append(
+                        {
+                            "标的": row.get("symbol", "-"),
+                            "数量": row.get("quantity", 0),
+                            "成本价": f"${row.get('avg_cost', 0):.2f}",
+                            "市价": f"${row.get('market_price', 0):.2f}",
+                            "市值": f"${row.get('market_value', 0):,.2f}",
+                            "未实现盈亏": f"${row.get('unrealized_pnl', 0):,.2f}",
+                            "合约ID": row.get("conid", "-"),
+                            "类型": row.get("asset_class", "-"),
+                            "交易所": row.get("exchange", "-"),
+                            "币种": row.get("currency", "USD"),
+                        }
+                    )
+        except Exception:
+            display_data = []
+
+    if not display_data:
+        for _, row in positions.iterrows():
+            display_data.append(
+                {
+                    "标的": row.get("symbol", "-"),
+                    "数量": row.get("quantity", 0),
+                    "成本价": f"${row.get('avg_cost', 0):.2f}" if row.get("avg_cost") else "-",
+                    "类型": row.get("asset_class", "-"),
+                    "交易所": row.get("exchange", "-"),
+                    "币种": row.get("currency", "USD"),
+                }
+            )
+
+    st.dataframe(display_data, use_container_width=True, hide_index=True)
 
 st.markdown("---")
 
@@ -503,7 +505,7 @@ st.markdown("---")
 
 st.subheader("🧠 TradingAgents 分析")
 
-symbol_options = positions_view["symbol"].tolist()
+symbol_options = positions["symbol"].tolist()
 selected_symbol = (
     str(
         st.selectbox(
@@ -536,19 +538,16 @@ elif not symbol_options:
 elif run_ta:
     with st.spinner(f"正在分析 {selected_symbol}..."):
         try:
-            import nest_asyncio
-
-            nest_asyncio.apply()
             import asyncio
 
-            # 1. 运行 TradingAgents 分析（保留原有逻辑）
+            # 1. 运行 TradingAgents 分析
             analyzer = get_ta_analyzer(ta_provider)
             ta_result = analyzer.analyze(
                 ticker=selected_symbol,
                 date=datetime.now().strftime("%Y-%m-%d"),
             )
 
-            # 2. 构建 Evidence Pack（新增）
+            # 2. 构建 Evidence Pack
             with st.spinner("正在构建证据包..."):
                 builder = EvidencePackBuilder()
 
@@ -560,7 +559,19 @@ elif run_ta:
                         include_tier2=True,
                     )
 
-                evidence_pack = asyncio.run(build_pack())
+                try:
+                    loop = asyncio.get_running_loop()
+                except RuntimeError:
+                    loop = None
+
+                if loop and loop.is_running():
+                    import concurrent.futures
+
+                    with concurrent.futures.ThreadPoolExecutor() as executor:
+                        future = executor.submit(asyncio.run, build_pack())
+                        evidence_pack = future.result()
+                else:
+                    evidence_pack = asyncio.run(build_pack())
 
             # 3. 合成决策（新增）
             with st.spinner("正在合成决策..."):
@@ -679,9 +690,10 @@ elif run_ta:
             st.error("未安装 tradingagents，请先安装依赖后重试。")
         except Exception as exc:
             st.error(f"分析失败：{exc}")
-            import traceback
+            with st.expander("查看错误详情"):
+                import traceback
 
-            st.code(traceback.format_exc())
+                st.code(traceback.format_exc())
 
 st.markdown("---")
 
@@ -690,11 +702,11 @@ col1, col2 = st.columns(2)
 
 with col1:
     st.subheader("持仓分布")
-    if positions_view.empty:
+    if positions.empty:
         st.info("无持仓数据")
     else:
         fig_pie = px.pie(
-            positions_view,
+            positions,
             values="market_value",
             names="symbol",
             title="按市值分布",
@@ -705,11 +717,11 @@ with col1:
 
 with col2:
     st.subheader("盈亏对比")
-    if positions_view.empty:
+    if positions.empty:
         st.info("无持仓数据")
     else:
         fig_bar = px.bar(
-            positions_view,
+            positions,
             x="symbol",
             y="unrealized_pnl",
             title="未实现盈亏",
@@ -742,10 +754,10 @@ st.plotly_chart(fig_line, use_container_width=True)
 
 # 行业分布
 st.subheader("行业分布")
-if positions_view.empty:
+if positions.empty:
     st.info("无持仓数据")
 else:
-    sector_summary = positions_view.groupby("sector")["market_value"].sum().reset_index()
+    sector_summary = positions.groupby("sector")["market_value"].sum().reset_index()
     fig_sector = px.bar(
         sector_summary, x="sector", y="market_value", title="按行业分布", color="sector"
     )

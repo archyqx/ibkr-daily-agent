@@ -22,14 +22,22 @@ if str(ROOT_DIR) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 import yaml  # noqa: E402
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 st.set_page_config(page_title="组合表现", page_icon="📈", layout="wide")
 
+render_real_account_watermark_if_needed()
+
 st.title("📈 组合表现")
 st.markdown("组合净值追踪与回撤分析 - 实时监控股值表现")
+
+selected_account = render_global_account_selector()
 
 st.markdown("---")
 
@@ -70,23 +78,9 @@ def get_latest_nav(account_id: str) -> dict:
         return {}
 
 
-# ==================== 侧边栏账户选择 ====================
+# ==================== 侧边栏设置 ====================
 with st.sidebar:
-    st.markdown("### 账户选择")
-
-    config = load_config()
-
-    # 从配置读取账户
-    accounts_section = config.get("account_types", {})
-    account_ids = []
-    for _account_type, account_config in accounts_section.items():
-        if isinstance(account_config, dict) and "account_ids" in account_config:
-            account_ids.extend(account_config["account_ids"])
-
-    if not account_ids:
-        account_ids = ["DU1234567", "U1234567"]
-
-    selected_account = st.selectbox("选择账户", account_ids, index=0)
+    st.markdown("### 显示设置")
 
     days = st.slider("显示天数", min_value=7, max_value=365, value=90)
 
@@ -95,13 +89,65 @@ with st.sidebar:
     st.markdown("数据来自数据库中的 nav_records 表")
 
 # ==================== 加载数据 ====================
-nav_history = get_nav_history(selected_account, days=days)
-latest_nav = get_latest_nav(selected_account)
+if selected_account:
+    nav_history = get_nav_history(selected_account, days=days)
+    latest_nav = get_latest_nav(selected_account)
+else:
+    nav_history = []
+    latest_nav = {}
 
 # ==================== 当前状态 ====================
 st.subheader("📊 当前状态")
 
-if latest_nav:
+account_snapshot = None
+positions_snapshot = []
+error_msg = None
+
+if selected_account:
+    try:
+        from services.dashboard.utils.ibkr_connection import (
+            get_account_snapshot_cached,
+            get_positions_cached,
+        )
+
+        account_snapshot = get_account_snapshot_cached(selected_account, ttl_seconds=60)
+        positions_snapshot = get_positions_cached(selected_account, ttl_seconds=60)
+    except Exception as e:
+        error_msg = str(e)
+        logger.error(f"获取账户快照失败：{e}")
+
+if account_snapshot:
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+        st.metric(
+            "当前净值",
+            f"${account_snapshot.get('net_liquidation', 0):,.2f}",
+        )
+
+    with col2:
+        st.metric("可用资金", f"${account_snapshot.get('available_funds', 0):,.2f}")
+
+    with col3:
+        st.metric("持仓市值", f"${account_snapshot.get('gross_position_value', 0):,.2f}")
+
+    with col4:
+        pnl = account_snapshot.get("unrealized_pnl", 0)
+        pnl_str = f"+${pnl:,.2f}" if pnl >= 0 else f"-${abs(pnl):,.2f}"
+        st.metric("未实现盈亏", pnl_str)
+
+    if not nav_history:
+        now_ts = datetime.now()
+        nav_val = float(account_snapshot.get("net_liquidation", 0))
+        nav_history = [
+            {
+                "timestamp": now_ts,
+                "nav": nav_val,
+                "peak_nav": nav_val,
+                "drawdown": 0.0,
+            }
+        ]
+elif latest_nav:
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
@@ -122,7 +168,34 @@ if latest_nav:
         recovery = 1.0 - (current_dd / max(latest_nav.get("drawdown", 0.001), 0.001))
         st.metric("恢复进度", f"{recovery * 100:.1f}%", delta="离峰值恢复")
 else:
-    st.info("暂无 NAV 数据。请确保组合追踪器已启用并记录数据。")
+    if error_msg:
+        st.warning(f"⚠️ 获取数据失败: {error_msg}")
+    elif not selected_account:
+        st.info("请先选择账户")
+    else:
+        st.info("暂无数据。请确保 IBKR Gateway 已连接。")
+
+# ==================== 持仓明细 ====================
+if positions_snapshot and len(positions_snapshot) > 0:
+    st.markdown("---")
+    st.subheader("📊 持仓明细")
+
+    pos_data = []
+    for p in positions_snapshot:
+        pos_data.append(
+            {
+                "标的": p.get("symbol", "-"),
+                "数量": p.get("quantity", 0),
+                "成本价": f"${p.get('avg_cost', 0):.2f}",
+                "市价": f"${p.get('market_price', 0):.2f}",
+                "市值": f"${p.get('market_value', 0):,.2f}",
+                "未实现盈亏": f"${p.get('unrealized_pnl', 0):,.2f}",
+                "类型": p.get("asset_class", "-"),
+            }
+        )
+
+    if pos_data:
+        st.dataframe(pd.DataFrame(pos_data), use_container_width=True, hide_index=True)
 
 st.markdown("---")
 

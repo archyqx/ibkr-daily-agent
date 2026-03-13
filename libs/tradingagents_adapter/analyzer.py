@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import importlib
+import os
+from pathlib import Path
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Literal, Protocol, cast
+
+from libs.settings import get_settings
+import yaml
 
 
 @dataclass
@@ -36,17 +41,12 @@ class TradingAgentsAnalyzer:
         self._ta: _TradingGraph | None = None
 
     def _init_tradingagents(self) -> None:
+        self._ensure_provider_api_key()
         try:
-            default_config_module = importlib.import_module(
-                "tradingagents.default_config"
-            )
-            trading_graph_module = importlib.import_module(
-                "tradingagents.graph.trading_graph"
-            )
+            default_config_module = importlib.import_module("tradingagents.default_config")
+            trading_graph_module = importlib.import_module("tradingagents.graph.trading_graph")
         except ImportError as exc:
-            raise ImportError(
-                "需要安装 tradingagents: pip install tradingagents"
-            ) from exc
+            raise ImportError("需要安装 tradingagents: pip install tradingagents") from exc
 
         default_config = self._read_default_config(default_config_module)
         trading_graph = self._read_trading_graph_factory(trading_graph_module)
@@ -54,6 +54,36 @@ class TradingAgentsAnalyzer:
         config = default_config.copy()
         config["llm_provider"] = self.llm_provider
         self._ta = trading_graph(debug=False, config=config)
+
+    def _ensure_provider_api_key(self) -> None:
+        provider = self.llm_provider.lower().strip()
+        settings = get_settings()
+
+        config_key = ""
+        try:
+            config_path = Path("configs/account_dna.yaml")
+            if config_path.exists():
+                with open(config_path, encoding="utf-8") as f:
+                    cfg = yaml.safe_load(f) or {}
+                api_services = cfg.get("api_services", {})
+                ta_cfg = api_services.get("tradingagents", {})
+                provider_keys = ta_cfg.get("provider_api_keys", {})
+                if isinstance(provider_keys, dict):
+                    config_key = str(provider_keys.get(provider, "") or "").strip()
+        except Exception:
+            config_key = ""
+
+        if provider == "openai":
+            env_key = os.getenv("OPENAI_API_KEY", "").strip()
+            settings_key = (settings.openai_api_key or "").strip()
+            candidate = env_key or settings_key or config_key
+            if candidate and candidate.lower() != "changeme":
+                os.environ["OPENAI_API_KEY"] = candidate
+                return
+            raise RuntimeError(
+                "未配置 OPENAI_API_KEY。请在 .env 设置 OPENAI_API_KEY=你的密钥，"
+                "或在“数据与模型配置”页面先配置后再测试。"
+            )
 
     def _read_default_config(self, module: ModuleType) -> dict[str, object]:
         raw: object = getattr(module, "DEFAULT_CONFIG", None)

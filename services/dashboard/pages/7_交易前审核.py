@@ -15,15 +15,24 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
 
 st.set_page_config(page_title="交易前审核", page_icon="🔍", layout="wide")
+
+render_real_account_watermark_if_needed()
 
 st.title("🔍 交易前审核")
 st.markdown("整合预检查、DNA 合规、TradingAgents 分析的综合审核视图")
 
+selected_account = render_global_account_selector()
+
 st.markdown("---")
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 # ==================== 读取账户配置 ====================
@@ -39,16 +48,17 @@ def load_account_config():
 
 config = load_account_config()
 
-# 从配置中提取账户 ID 列表
-accounts_section = config.get("account_types", {})
-account_ids = []
-for _account_type, account_config in accounts_section.items():
-    if isinstance(account_config, dict) and "account_ids" in account_config:
-        account_ids.extend(account_config["account_ids"])
+# 从统一账户工具获取真实账户列表
+try:
+    from services.dashboard.utils.account_utils import get_account_ids
 
-# 如果没有配置，使用默认值
+    account_ids = get_account_ids()
+except Exception:
+    account_ids = []
+
+# 如果没有配置账户，显示提示
 if not account_ids:
-    account_ids = ["DU1234567", "U1234567"]
+    st.warning("⚠️ 尚未配置账户，请先在「账户配置」页面添加账户")
 
 # ==================== 审核输入区 ====================
 st.subheader("📝 审核输入")
@@ -56,64 +66,46 @@ st.subheader("📝 审核输入")
 col1, col2 = st.columns(2)
 
 with col1:
-    # 搜索真实标的
-    symbol_query = st.text_input(
-        "搜索真实标的（代码/名称）",
-        value="",
-        key="audit_symbol_query",
-        help="例如：AAPL / Apple / VOO / Tesla",
+    popular_symbols = [
+        "NVDA",
+        "AAPL",
+        "MSFT",
+        "GOOGL",
+        "AMZN",
+        "META",
+        "TSLA",
+        "SPY",
+        "QQQ",
+        "QQQM",
+        "VTI",
+        "VOO",
+        "SGOV",
+        "TLT",
+        "GLD",
+        "COIN",
+        "MSTR",
+        "CRCL",
+    ]
+
+    symbol = st.selectbox(
+        "选择标的",
+        popular_symbols,
+        key="audit_symbol_select",
+        help="选择要交易的标的",
     )
 
-    # 搜索函数（与自动交易页面相同）
-    @st.cache_data(ttl=1800)
-    def search_symbols_audit(query: str) -> list[dict[str, str]]:
-        q = query.strip()
-        if not q:
-            return []
-        try:
-            import yfinance as yf
-        except Exception:
-            return []
-        try:
-            search = yf.Search(q, max_results=20)
-            quotes = getattr(search, "quotes", []) or []
-        except Exception:
-            return []
-        results = []
-        seen: set[str] = set()
-        for item in quotes:
-            symbol = str(item.get("symbol", "")).strip().upper()
-            if not symbol or symbol in seen:
-                continue
-            seen.add(symbol)
-            name = str(item.get("shortName") or item.get("longName") or "").strip()
-            quote_type = str(item.get("quoteType") or "").strip()
-            exchange = str(item.get("exchange") or item.get("exchDisp") or "").strip()
-            label = symbol
-            if name:
-                label += f" - {name}"
-            meta = "/".join([x for x in [quote_type, exchange] if x])
-            if meta:
-                label += f" ({meta})"
-            results.append({"symbol": symbol, "label": label})
-        return results
+    market_price = 0.0
+    try:
+        from services.dashboard.utils.ibkr_connection import get_market_price
 
-    search_results = search_symbols_audit(symbol_query) if symbol_query.strip() else []
-    default_symbols = ["SPY", "QQQ", "QQQM", "VTI", "VOO", "AAPL", "MSFT", "NVDA"]
-    result_map = {item["label"]: item["symbol"] for item in search_results}
+        result = get_market_price(symbol)
+        if result is not None:
+            market_price = result
+    except Exception:
+        pass
 
-    if search_results:
-        selected_label = st.selectbox(
-            "搜索结果",
-            options=list(result_map.keys()),
-            key="audit_symbol_search_result",
-        )
-        symbol = result_map[selected_label]
-        st.caption(f"✅ 已选：`{symbol}`（来自 yfinance 搜索）")
-    else:
-        symbol = st.selectbox("或选择默认标的", default_symbols, key="audit_default_symbol")
-        if symbol_query.strip():
-            st.info("未命中搜索结果，已回退到候选标的列表。")
+    if market_price > 0:
+        st.caption(f"📈 当前市价: ${market_price:.2f}")
 
     side = st.selectbox("交易方向", ["buy", "sell"], index=0, key="audit_side")
     quantity = st.number_input("数量", min_value=1, value=100, step=1, key="audit_quantity")
@@ -121,21 +113,26 @@ with col1:
 with col2:
     account_id = st.selectbox(
         "账户 ID",
-        account_ids,
+        account_ids if account_ids else ["-- 请先配置账户 --"],
         index=0,
         key="audit_account_id",
         help="选择要审核的 IBKR 账户",
+        disabled=not account_ids,
     )
 
-    # 模拟账户数据（实际应从 IBKR API 读取）
-    # TODO: 集成真实 IBKR 账户数据
-    account_data = {
-        "DU1234567": {"nav": 100000.0, "cash": 20000.0},
-        "U1234567": {"nav": 500000.0, "cash": 100000.0},
-    }
+    default_nav = 100000.0
+    default_cash = 20000.0
 
-    default_nav = account_data.get(account_id, {"nav": 100000.0})["nav"]
-    default_cash = account_data.get(account_id, {"cash": 20000.0})["cash"]
+    if account_id:
+        try:
+            from services.dashboard.utils.ibkr_connection import get_account_snapshot_cached
+
+            snapshot = get_account_snapshot_cached(account_id, ttl_seconds=60)
+            if snapshot:
+                default_nav = snapshot.get("net_liquidation", default_nav)
+                default_cash = snapshot.get("available_funds", default_cash)
+        except Exception as e:
+            logger.warning(f"获取账户数据失败: {e}")
 
     nav = st.number_input(
         "账户净值 (USD)",
@@ -144,6 +141,7 @@ with col2:
         step=1000.0,
         key="audit_nav",
         help=f"账户 {account_id} 的总净值",
+        disabled=True,
     )
 
     current_cash = st.number_input(
@@ -153,16 +151,21 @@ with col2:
         step=1000.0,
         key="audit_cash",
         help="账户可用现金（不包括已用保证金）",
+        disabled=True,
     )
 
 # 价格和高级选项
 col3, col4 = st.columns(2)
 
 with col3:
+    default_price = 150.0
+    if market_price and market_price > 0:
+        default_price = float(market_price)
+
     price = st.number_input(
         "限价 (USD)",
         min_value=0.01,
-        value=150.00,
+        value=default_price,
         step=0.01,
         key="audit_price",
         help="预计交易价格",
@@ -183,10 +186,15 @@ st.markdown("---")
 col_btn1, col_btn2 = st.columns([1, 4])
 
 with col_btn1:
-    run_audit = st.button("▶️ 执行审核", type="primary", use_container_width=True)
+    run_audit = st.button(
+        "▶️ 执行审核",
+        type="primary",
+        use_container_width=True,
+        key="audit_run_btn",
+    )
 
 with col_btn2:
-    if st.button("📊 历史审核", use_container_width=True, disabled=True):
+    if st.button("📊 历史审核", use_container_width=True, disabled=True, key="audit_history_btn"):
         st.info("功能开发中...")
 
 if not run_audit:
@@ -214,6 +222,10 @@ if not run_audit:
     st.stop()
 
 # ==================== 执行审核逻辑 ====================
+pretrade_report = None
+dna_result = None
+ta_result = None
+
 with st.spinner("正在执行交易前审核..."):
     try:
         # 1. 预检查
@@ -235,13 +247,25 @@ with st.spinner("正在执行交易前审核..."):
 
         try:
             dna_service = DNAComplianceService()
+            current_positions = []
+            try:
+                from services.dashboard.utils.ibkr_connection import get_positions_cached
+
+                current_positions = get_positions_cached(account_id, ttl_seconds=30)
+            except Exception:
+                current_positions = []
+
             dna_result = dna_service.check_order(
+                order_id=f"AUD-{datetime.now().strftime('%Y%m%d%H%M%S')}",
                 account_id=account_id,
                 symbol=symbol,
                 side=side,
                 quantity=quantity,
                 price=price,
+                current_positions=current_positions,
+                current_cash=current_cash,
                 nav=nav,
+                tags=tags,
             )
         except Exception as dna_error:
             logger.warning(f"DNA 合规检查失败：{dna_error}")
@@ -295,142 +319,13 @@ with st.spinner("正在执行交易前审核..."):
 if not audit_success:
     st.stop()
 
-with col3:
-    price = st.number_input(
-        "限价 (USD)",
-        min_value=0.01,
-        value=150.00,
-        step=0.01,
-        key="audit_price",
-        help="预计交易价格",
-    )
-
-with col4:
-    tags = st.multiselect(
-        "交易标签",
-        ["chase", "falling_knife", "momentum", "rebalance", "earnings"],
-        default=[],
-        key="audit_tags",
-        help="chase: 追高 | falling_knife: 接飞刀 | momentum: 动量交易 | rebalance: 调仓 | earnings: 财报季",
-    )
-
-st.markdown("---")
-
-# ==================== 执行审核按钮 ====================
-col_btn1, col_btn2 = st.columns([1, 4])
-
-with col_btn1:
-    run_audit = st.button("▶️ 执行审核", type="primary", use_container_width=True)
-
-with col_btn2:
-    if st.button("📊 历史审核", use_container_width=True, disabled=True):
-        st.info("功能开发中...")
-
-if not run_audit:
-    st.info("👆 选择交易参数后点击上方按钮执行审核")
-
-    # 显示快速帮助
-    with st.expander("❓ 如何使用交易前审核", expanded=False):
-        st.markdown("""
-        **使用步骤：**
-        1. 选择交易标的（如 AAPL）
-        2. 选择买卖方向和数量
-        3. 选择账户（自动加载净值和现金）
-        4. 输入限价
-        5. 点击"执行审核"
-
-        **审核内容：**
-        - ✅ 预检查：账户余额、持仓集中度、风险限额等
-        - ✅ DNA 合规：账户类型规则、仓位限制等
-        - ✅ TradingAgents 分析：AI 多维度分析
-
-        **结果说明：**
-        - 🟢 通过：所有检查通过，可执行交易
-        - 🟡 警告：存在软阻断，需人工确认
-        - 🔴 阻断：存在硬阻断，禁止交易
-        """)
+if pretrade_report is None or dna_result is None or ta_result is None:
+    st.error("审核结果不完整，请重试。")
     st.stop()
 
-# ==================== 执行审核逻辑 ====================
-with st.spinner("正在执行交易前审核..."):
-    try:
-        # 1. 预检查
-        from libs.execution.pre_trade_check import pre_trade_check
-
-        pretrade_report = pre_trade_check(
-            symbol=symbol,
-            side=side,
-            quantity=quantity,
-            limit_price=price,
-            use_db=False,
-        )
-
-        # 2. DNA 合规检查（模拟数据）
-        from libs.execution.dna_compliance import ComplianceCheckResult
-
-        dna_result = ComplianceCheckResult(
-            order_id=f"ORD-{datetime.now().strftime('%Y%m%d%H%M%S')}",
-            symbol=symbol,
-            side=side,
-            quantity=quantity,
-            passed=True,
-            hard_blocks=[],
-            soft_blocks=[],
-            warnings=[],
-            recommendation="allow",
-            confidence=0.95,
-            position_impact={
-                "symbol": symbol,
-                "current_notional": 5000.0,
-                "proposed_notional": quantity * price,
-                "new_total": 5000.0 + quantity * price,
-            },
-        )
-
-        # 3. TradingAgents 分析（模拟数据）
-        from libs.tradingagents_adapter.analyzer import AnalysisResult
-
-        ta_result = AnalysisResult(
-            ticker=symbol,
-            date=datetime.now().strftime("%Y-%m-%d"),
-            decision="buy",
-            confidence=0.75,
-            analysis_report=f"""## {symbol} 分析报告
-
-### 基本面分析
-- 营收增长稳健，符合预期
-- 利润率持续改善
-- 现金流健康
-
-### 技术面分析
-- 股价处于上升通道
-- RSI 指标中性偏多
-- 支撑位：${price * 0.95:.2f}
-
-### 市场情绪
-- 分析师共识：买入
-- 机构资金流入
-- 社交媒体情绪积极
-
-### 风险提示
-- 宏观经济不确定性
-- 行业竞争加剧
-- 财报季波动风险
-
-### 结论
-建议买入，目标价位：${price * 1.15:.2f}，止损位：${price * 0.90:.2f}
-""",
-            risk_level="medium",
-        )
-
-        audit_success = True
-
-    except Exception as e:
-        st.error(f"❌ 审核执行失败：{e}")
-        audit_success = False
-
-if not audit_success:
-    st.stop()
+assert pretrade_report is not None
+assert dna_result is not None
+assert ta_result is not None
 
 st.markdown("---")
 

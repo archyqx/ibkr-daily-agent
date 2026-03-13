@@ -28,6 +28,7 @@ market_data = dict(config.get("market_data", {}))
 openbb_cfg = dict(api_services.get("openbb", market_data.get("openbb", {})))
 openbb_keys = dict(openbb_cfg.get("api_keys", {}))
 ta_cfg = dict(api_services.get("tradingagents", config.get("tradingagents", {})))
+ta_provider_api_keys = dict(ta_cfg.get("provider_api_keys", {}))
 fred_cfg = dict(api_services.get("fred", {}))
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs(
@@ -70,9 +71,7 @@ with tab1:
             disabled=not openbb_enabled,
         )
 
-    st.caption(
-        "说明：默认使用 yfinance 作为 OpenBB provider。其他 provider 需要 API Key。"
-    )
+    st.caption("说明：默认使用 yfinance 作为 OpenBB provider。其他 provider 需要 API Key。")
 
     col_test1, col_test2 = st.columns([1, 3])
     with col_test1:
@@ -82,14 +81,10 @@ with tab1:
                     from libs.data_services_domain.openbb_adapter import OpenBBAdapter
 
                     adapter = OpenBBAdapter()
-                    data = adapter.get_historical_price(
-                        symbol="SPY", start_date="2026-02-01"
-                    )
+                    data = adapter.get_historical_price(symbol="SPY", start_date="2026-02-01")
                     if data:
                         latest = data[-1]
-                        st.success(
-                            f"✅ OpenBB 连接正常！SPY 最新价: ${latest.get('close', 'N/A')}"
-                        )
+                        st.success(f"✅ OpenBB 连接正常！SPY 最新价: ${latest.get('close', 'N/A')}")
                     else:
                         st.warning("⚠️ 返回数据为空")
                 except Exception as e:
@@ -107,6 +102,7 @@ with tab2:
     ta_mode = "本地导入 (Python)"
     ta_api_url = ""
     ta_api_key = ""
+    provider_api_key_input = ""
     ta_llm_provider = str(ta_cfg.get("llm_provider", "openai"))
     ta_timeout = int(ta_cfg.get("timeout_seconds", 240))
     ta_model_hint = str(ta_cfg.get("model_hint", ""))
@@ -158,9 +154,7 @@ with tab2:
             selected_provider = st.selectbox(
                 "LLM Provider",
                 list(provider_models.keys()),
-                index=list(provider_models.keys()).index(
-                    str(ta_cfg.get("llm_provider", "openai"))
-                )
+                index=list(provider_models.keys()).index(str(ta_cfg.get("llm_provider", "openai")))
                 if str(ta_cfg.get("llm_provider", "openai")) in provider_models
                 else 0,
                 key="llm_provider_select",
@@ -199,6 +193,21 @@ with tab2:
             ta_llm_provider = selected_provider
             ta_model_hint = selected_model
 
+            if ta_llm_provider in {"openai", "anthropic", "google", "xai", "deepseek"}:
+                key_label_map = {
+                    "openai": "OPENAI_API_KEY",
+                    "anthropic": "ANTHROPIC_API_KEY",
+                    "google": "GEMINI_API_KEY",
+                    "xai": "XAI_API_KEY",
+                    "deepseek": "DEEPSEEK_API_KEY",
+                }
+                provider_api_key_input = st.text_input(
+                    f"{key_label_map[ta_llm_provider]}",
+                    type="password",
+                    value=str(ta_provider_api_keys.get(ta_llm_provider, "")),
+                    help="用于 TradingAgents 本地模式调用 LLM",
+                )
+
         with col_ta2:
             ta_timeout = st.number_input(
                 "超时（秒）",
@@ -217,11 +226,12 @@ with tab2:
         col_test1, col_test2 = st.columns([1, 4])
 
         with col_test1:
-            if st.button(
-                "🧪 测试当前 Provider", type="secondary", key="test_llm_provider"
-            ):
+            if st.button("🧪 测试当前 Provider", type="secondary", key="test_llm_provider"):
                 with st.spinner(f"测试 {ta_llm_provider}/{ta_model_hint} ..."):
                     try:
+                        if ta_llm_provider == "openai" and provider_api_key_input.strip():
+                            os.environ["OPENAI_API_KEY"] = provider_api_key_input.strip()
+
                         from libs.tradingagents_adapter.analyzer import (
                             TradingAgentsAnalyzer,
                         )
@@ -240,7 +250,7 @@ with tab2:
 
                     except Exception as e:
                         st.error(f"❌ 测试失败：{e}")
-                        st.info("💡 请检查 LLM Provider 配置和 API Key")
+                        st.info("💡 请检查 LLM Provider 配置与 API Key（尤其 OPENAI_API_KEY）")
 
         with col_test2:
             st.caption("💡 提示：测试将调用真实的 LLM API，可能产生费用")
@@ -323,9 +333,7 @@ with tab3:
 
 with tab4:
     st.subheader("成本统计")
-    cost_stats = ta_cfg.get(
-        "cost_stats", {"today_usd": 0.0, "month_usd": 0.0, "total_requests": 0}
-    )
+    cost_stats = ta_cfg.get("cost_stats", {"today_usd": 0.0, "month_usd": 0.0, "total_requests": 0})
 
     col_cs1, col_cs2, col_cs3 = st.columns(3)
     with col_cs1:
@@ -370,9 +378,7 @@ with tab5:
                 else:
                     config_path.parent.mkdir(parents=True, exist_ok=True)
                     with open(config_path, "w", encoding="utf-8") as f:
-                        yaml.dump(
-                            parsed, f, allow_unicode=True, default_flow_style=False
-                        )
+                        yaml.dump(parsed, f, allow_unicode=True, default_flow_style=False)
                     st.success("✅ YAML 配置已保存！")
                     st.rerun()
             except yaml.YAMLError as e:
@@ -402,6 +408,9 @@ if st.button("💾 保存所有配置", type="primary", use_container_width=True
         "llm_provider": str(ta_llm_provider),
         "timeout_seconds": int(ta_timeout),
         "model_hint": str(ta_model_hint).strip(),
+        "provider_api_keys": {str(ta_llm_provider): provider_api_key_input.strip()}
+        if provider_api_key_input.strip()
+        else {},
     }
     if mode_val == "api":
         new_config["api_services"]["tradingagents"]["api_url"] = ta_api_url
@@ -419,6 +428,18 @@ if st.button("💾 保存所有配置", type="primary", use_container_width=True
 
     if fred_enabled and fred_api_key_input.strip():
         os.environ["FRED_API_KEY"] = fred_api_key_input.strip()
+
+    if provider_api_key_input.strip():
+        provider_env_map = {
+            "openai": "OPENAI_API_KEY",
+            "anthropic": "ANTHROPIC_API_KEY",
+            "google": "GEMINI_API_KEY",
+            "xai": "XAI_API_KEY",
+            "deepseek": "DEEPSEEK_API_KEY",
+        }
+        env_name = provider_env_map.get(str(ta_llm_provider), "")
+        if env_name:
+            os.environ[env_name] = provider_api_key_input.strip()
 
     st.success(f"✅ 配置已写入：{config_path}")
 

@@ -20,9 +20,19 @@ from libs.db.repo import latest_positions_snapshot  # noqa: E402
 from libs.execution.auto_control import AutoTradingController  # noqa: E402
 from libs.rebalancer.auto_invest import AutoInvestPlanner, InvestFrequency  # noqa: E402
 from libs.settings import get_settings  # noqa: E402
+from services.dashboard.utils.account_utils import (  # noqa: E402
+    render_global_account_selector,
+    render_real_account_watermark_if_needed,
+)
+
+render_real_account_watermark_if_needed()
 
 st.title("🤖 自动交易控制")
 st.markdown("配置自动交易开关、限额和告警设置")
+
+selected_account = render_global_account_selector()
+
+st.markdown("---")
 
 if "auto_invest_planner" not in st.session_state:
     st.session_state.auto_invest_planner = AutoInvestPlanner()
